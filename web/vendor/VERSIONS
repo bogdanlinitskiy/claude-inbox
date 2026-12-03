@@ -1,6 +1,7 @@
 Vendored on 2026-10-18 from the npm registry; tarballs checked against the published sha512 integrity.
 @xterm/xterm 5.5.0      sha512-hqJHYaQb5OptNunnyAnkHyM8aCjZ1MEIDTQu1iIbbTD/xops91NB5yq1ZK/dC2JDbVWtF23zUtl9JE2NqwT87A==  (lib/xterm.js, css/xterm.css)
 @xterm/addon-fit 0.10.0 sha512-UFYkDm4HUahf2lnEyHvio51TNGiLK66mqP2JoATy7hRZeXaGMRDr00JiSF7m63vR5WKATF605yEggJKsw0JpMQ==  (lib/addon-fit.js)
+@xterm/addon-web-links 0.11.0 sha512-nIHQ38pQI+a5kXnRaTgwqSHnX7KE6+4SVoceompgHL26unAxdfP6IPqUTSYPQgSwM56hsElfoNrrW5V7BUED/Q==  (lib/addon-web-links.js, vendored 2026-12-03)
 
 Fonts vendored on 2026-11-07 the same way (SIL Open Font License 1.1, fonts/LICENSE-*); every *-wght-normal.woff2
 subset, and fonts/fonts.css generated from each package's index.css with the family names tokens.css uses.

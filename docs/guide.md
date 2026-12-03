@@ -80,7 +80,7 @@ because you answered it in the terminal instead, the row goes back to what it sh
 ## Tabs
 
 - **Terminal** — the session's live tmux pane: readable, scrollable and typeable, for anything the app's own
-  controls don't cover.
+  controls don't cover. A URL in it opens in a new browser tab when clicked.
 - **Diff** — `git diff` against the merge base with the repository's default branch, including uncommitted and
   untracked files. Its buttons:
   - **Commit N files** — asks for a message (it starts with the branch name) and commits exactly the files that are

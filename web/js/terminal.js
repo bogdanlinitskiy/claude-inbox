@@ -16,6 +16,7 @@ function mountTerminal(s) {
   });
   const fit = new FitAddon.FitAddon();
   xterm.loadAddon(fit);
+  xterm.loadAddon(new WebLinksAddon.WebLinksAddon());
   xterm.open(host);
   safeFit(fit);
 
