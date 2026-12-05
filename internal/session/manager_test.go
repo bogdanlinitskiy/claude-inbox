@@ -318,6 +318,46 @@ func TestStartKeepsMultilinePrompt(t *testing.T) {
 	assert.Equal(t, prompt, f.tmux.started[0].Command[len(f.tmux.started[0].Command)-1])
 }
 
+func TestStartWithModelAndEffort(t *testing.T) {
+	f := newFixture(t)
+	model, effort, prompt := Models[0], Efforts[0], "hello"
+
+	_, err := f.m.Start(context.Background(), StartRequest{Dir: f.repo, Model: model, Effort: effort, Prompt: prompt})
+
+	require.NoError(t, err)
+	require.Len(t, f.tmux.started, 1)
+	assert.Equal(t, []string{"claude", "--settings", f.store.HookSettingsPath(), "--permission-mode", "auto", modelFlag, model, effortFlag, effort, prompt}, f.tmux.started[0].Command)
+}
+
+func TestStartWithEffortOnly(t *testing.T) {
+	f := newFixture(t)
+	effort := Efforts[len(Efforts)-1]
+
+	_, err := f.m.Start(context.Background(), StartRequest{Dir: f.repo, Effort: effort})
+
+	require.NoError(t, err)
+	require.Len(t, f.tmux.started, 1)
+	assert.Equal(t, []string{"claude", "--settings", f.store.HookSettingsPath(), "--permission-mode", "auto", effortFlag, effort}, f.tmux.started[0].Command)
+}
+
+func TestStartRefusesUnknownEffort(t *testing.T) {
+	f := newFixture(t)
+
+	_, err := f.m.Start(context.Background(), StartRequest{Dir: f.repo, Effort: "ultra"})
+
+	require.ErrorIs(t, err, ErrBadEffort)
+	assert.Empty(t, f.tmux.started)
+}
+
+func TestStartRefusesUnknownModel(t *testing.T) {
+	f := newFixture(t)
+
+	_, err := f.m.Start(context.Background(), StartRequest{Dir: f.repo, Model: "--dangerously-skip-permissions"})
+
+	require.ErrorIs(t, err, ErrBadModel)
+	assert.Empty(t, f.tmux.started)
+}
+
 func TestStartTakesTicketFromBranch(t *testing.T) {
 	f := newFixture(t)
 	f.branch = "PROJ-392-PROJ-1128"

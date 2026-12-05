@@ -43,7 +43,16 @@ const (
 	// hour instead of every couple of seconds, and a menu that appears on it is still seen within this.
 	maxScreenInterval = 30 * time.Second
 	resumeFlag         = "--resume"
+	modelFlag          = "--model"
+	effortFlag         = "--effort"
 	worktreesSuffix    = "-worktrees"
+)
+
+// Models are the claude --model aliases a new session can start on, Efforts its --effort levels; empty keeps
+// claude's own default.
+var (
+	Models  = []string{"fable", "opus", "sonnet"}
+	Efforts = []string{"max", "xhigh", "high", "medium", "low"}
 )
 
 var (
@@ -54,6 +63,8 @@ var (
 	ErrNoFolder     = errors.New("the conversation's folder no longer exists")
 	ErrNoBranch     = errors.New("a worktree needs a branch name")
 	ErrNoWorktree   = errors.New("a workspace is no repository, so it has no worktrees")
+	ErrBadModel     = errors.New("not a model a session can start on")
+	ErrBadEffort    = errors.New("not an effort level a session can start on")
 	// ErrWorktree: git could not add the worktree, e.g. the branch is checked out elsewhere; git says why.
 	ErrWorktree = errors.New("could not add the worktree")
 
@@ -188,6 +199,9 @@ type StartRequest struct {
 	Ticket string `json:"ticket"`
 	Title  string `json:"title"`
 	Prompt string `json:"prompt"`
+	// Model is one of Models, Effort one of Efforts; empty keeps claude's default.
+	Model  string `json:"model"`
+	Effort string `json:"effort"`
 	// Worktree starts the session in a new git worktree of the repository at Dir, on Branch.
 	Worktree bool   `json:"worktree"`
 	Branch   string `json:"branch"`
@@ -399,6 +413,9 @@ func (m *Manager) Subscribe() (<-chan Change, func()) {
 
 // Start runs claude in a new tmux session for the repository at req.Dir and sends req.Prompt as its first prompt.
 func (m *Manager) Start(ctx context.Context, req StartRequest) (Info, error) {
+	if err := checkLaunch(req.Model, req.Effort); err != nil {
+		return Info{}, err
+	}
 	repo, err := m.repoAt(req.Dir)
 	if err != nil {
 		return Info{}, err
@@ -415,7 +432,7 @@ func (m *Manager) Start(ctx context.Context, req StartRequest) (Info, error) {
 		ticket = TicketIn(m.cfg.TicketPattern, branch)
 	}
 	meta := store.Meta{Ticket: ticket, Title: strings.TrimSpace(req.Title), Repo: repo.Name, Dir: dir, Worktree: req.Worktree}
-	return m.launch(ctx, meta, branch, m.claudeCommand(req.Prompt))
+	return m.launch(ctx, meta, branch, appendPrompt(m.claudeBase(req.Model, req.Effort), req.Prompt))
 }
 
 // addWorktree makes a worktree of repo on branch, next to the root the repository is in:
@@ -574,7 +591,7 @@ func (m *Manager) ResumeConversation(ctx context.Context, claudeSessionID string
 	}
 	branch := m.branchOf(ctx, store.Meta{Dir: c.Dir})
 	meta := store.Meta{Ticket: TicketIn(m.cfg.TicketPattern, branch), Title: c.Title, Repo: filepath.Base(c.Dir), Dir: c.Dir}
-	return m.launch(ctx, meta, branch, append(m.claudeBase(), resumeFlag, c.ID))
+	return m.launch(ctx, meta, branch, append(m.claudeBase("", ""), resumeFlag, c.ID))
 }
 
 // Rename changes the title the page shows; an empty title brings back the folder name. Only Title is assigned on
@@ -726,10 +743,6 @@ func (m *Manager) waitGone(ctx context.Context, name string) (bool, error) {
 	return true, nil
 }
 
-func (m *Manager) claudeCommand(prompt string) []string {
-	return appendPrompt(m.claudeBase(), prompt)
-}
-
 func appendPrompt(cmd []string, prompt string) []string {
 	if prompt == "" {
 		return cmd
@@ -741,8 +754,25 @@ func appendPrompt(cmd []string, prompt string) []string {
 	return append(cmd, prompt)
 }
 
-func (m *Manager) claudeBase() []string {
-	return []string{m.cfg.Claude, "--settings", m.cfg.Store.HookSettingsPath(), "--permission-mode", permissionModeAuto}
+func (m *Manager) claudeBase(model, effort string) []string {
+	cmd := []string{m.cfg.Claude, "--settings", m.cfg.Store.HookSettingsPath(), "--permission-mode", permissionModeAuto}
+	if model != "" {
+		cmd = append(cmd, modelFlag, model)
+	}
+	if effort != "" {
+		cmd = append(cmd, effortFlag, effort)
+	}
+	return cmd
+}
+
+func checkLaunch(model, effort string) error {
+	if model != "" && !slices.Contains(Models, model) {
+		return fmt.Errorf("%w: %q", ErrBadModel, model)
+	}
+	if effort != "" && !slices.Contains(Efforts, effort) {
+		return fmt.Errorf("%w: %q", ErrBadEffort, effort)
+	}
+	return nil
 }
 
 func (m *Manager) uniqueName(ctx context.Context, ticket, repo string, reserved map[string]bool) (string, error) {
