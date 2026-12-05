@@ -175,6 +175,8 @@ $('#new-form').addEventListener('submit', async e => {
     ticket: $('#ns-ticket').value.trim(),
     title: $('#ns-title').value.trim(),
     prompt: $('#ns-prompt').value.trim(),
+    model: $('#ns-model').value,
+    effort: $('#ns-effort').value,
     worktree: $('#ns-worktree').checked,
     branch: $('#ns-branch').value.trim(),
   };

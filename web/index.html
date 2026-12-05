@@ -109,6 +109,8 @@
     </div>
     <div class="field"><label for="ns-ticket">Ticket</label><input id="ns-ticket" placeholder="Empty: taken from the branch name"></div>
     <div class="field"><label for="ns-title">Title</label><input id="ns-title" placeholder="Optional"></div>
+    <div class="field"><label for="ns-model">Model</label><select id="ns-model" class="tiers"><option value="">Default</option><option value="fable" data-tier="1">Fable</option><option value="opus" data-tier="3">Opus</option><option value="sonnet" data-tier="5">Sonnet</option></select></div>
+    <div class="field"><label for="ns-effort">Effort</label><select id="ns-effort" class="tiers"><option value="">Default</option><option value="max" data-tier="1">Max</option><option value="xhigh" data-tier="2">Extra high</option><option value="high" data-tier="3">High</option><option value="medium" data-tier="4">Medium</option><option value="low" data-tier="5">Low</option></select></div>
     <div class="box" id="ns-group-opts" hidden>
       <label class="check"><input type="checkbox" id="ns-coordinator" checked><span>Add a coordinator<small>One more session, in the folder that holds the repositories. It gets the first message, hands out the work and collects the reports.</small><small class="why" id="ns-coordinator-why" hidden>Needed while a repository has more than one session: it splits the work between them.</small></span></label>
       <label class="check"><input type="checkbox" id="ns-share" checked><span>Let the sessions read each other's folders</span></label>

@@ -72,6 +72,24 @@
       box-shadow: var(--lift-1), 0 0 0 3px color-mix(in oklab, var(--accent) 22%, transparent);
     }
     & .hint { margin: 0; font-size: var(--t-xs); color: var(--faint); }
+
+    /* A tier picker shows the picked tier as its text colour and a bar on its leading edge; Default has none. */
+    & select.tiers {
+      color: var(--tier, var(--fg));
+      box-shadow: var(--lift-1), inset 3px 0 0 var(--tier, transparent);
+      &:has(option:checked[data-tier]) { font-weight: 600; }
+      &:focus {
+        box-shadow: var(--lift-1), inset 3px 0 0 var(--tier, transparent),
+          0 0 0 3px color-mix(in oklab, var(--accent) 22%, transparent);
+      }
+      & option { color: var(--tier, var(--fg)); font-weight: 600; }
+      & option:not([data-tier]) { color: var(--fg); font-weight: 400; }
+    }
+    & :is(select:has(option:checked[data-tier="1"]), option[data-tier="1"]) { --tier: var(--tier-1); }
+    & :is(select:has(option:checked[data-tier="2"]), option[data-tier="2"]) { --tier: var(--tier-2); }
+    & :is(select:has(option:checked[data-tier="3"]), option[data-tier="3"]) { --tier: var(--tier-3); }
+    & :is(select:has(option:checked[data-tier="4"]), option[data-tier="4"]) { --tier: var(--tier-4); }
+    & :is(select:has(option:checked[data-tier="5"]), option[data-tier="5"]) { --tier: var(--tier-5); }
   }
 
   .form-error { margin: 0; color: var(--fail); font-size: var(--t-sm); font-weight: 500; }

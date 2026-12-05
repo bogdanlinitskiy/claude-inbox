@@ -54,6 +54,9 @@ type StartGroupRequest struct {
 	WorkerPrompt string `json:"workerPrompt"`
 	Title  string   `json:"title"`
 	Prompt string   `json:"prompt"`
+	// Model and Effort are every session's, one of Models and Efforts; empty keeps claude's default.
+	Model  string `json:"model"`
+	Effort string `json:"effort"`
 	// Worktree starts each session in a new git worktree of its repository, on Branch.
 	Worktree bool   `json:"worktree"`
 	Branch   string `json:"branch"`
@@ -73,6 +76,9 @@ type member struct {
 // StartGroup starts the sessions of a group. Every worktree is made before any session starts, so a bad branch
 // starts nothing; a session that then fails to start leaves the others running, and its error is returned.
 func (m *Manager) StartGroup(ctx context.Context, req StartGroupRequest) ([]Info, error) {
+	if err := checkLaunch(req.Model, req.Effort); err != nil {
+		return nil, err
+	}
 	dirs := slices.Compact(slices.Sorted(slices.Values(req.Dirs)))
 	if len(dirs) == 0 {
 		return nil, ErrNoRepos
@@ -128,7 +134,7 @@ func (m *Manager) StartGroup(ctx context.Context, req StartGroupRequest) ([]Info
 	infos := make([]Info, 0, len(members))
 	var errs []error
 	for _, mb := range members {
-		info, err := m.run(ctx, mb.meta, mb.branch, m.groupCommand(mb, members, req.ShareDirs))
+		info, err := m.run(ctx, mb.meta, mb.branch, m.groupCommand(mb, members, req.ShareDirs, req.Model, req.Effort))
 		if err != nil {
 			errs = append(errs, fmt.Errorf("start %s: %w", mb.meta.TmuxName, err))
 			continue
@@ -176,8 +182,8 @@ func (m *Manager) groupMembers(ctx context.Context, dirs []string, req StartGrou
 
 // groupCommand is claude with the other members' folders readable and the group described in the system prompt.
 // --add-dir takes several values, so the system prompt, which takes one, sits between them and the first prompt.
-func (m *Manager) groupCommand(self member, members []member, shareDirs bool) []string {
-	cmd := m.claudeBase()
+func (m *Manager) groupCommand(self member, members []member, shareDirs bool, model, effort string) []string {
+	cmd := m.claudeBase(model, effort)
 	if shareDirs {
 		var others []string
 		for _, mb := range members {

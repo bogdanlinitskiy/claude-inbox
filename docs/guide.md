@@ -104,7 +104,9 @@ The session header also holds Pin, Rename, Open in IDE (with `ide` set) and Clos
 **New session** asks for a repository or workspace, a ticket, a title and a first message, and can start the
 session in a new git worktree — an existing branch is checked out as it is, a new one starts from the default
 branch, and the worktree goes in a folder next to the repository ending in `-worktrees`, where it stays after the
-session closes.
+session closes. **Model** starts it on Fable, Opus or Sonnet (`claude --model`) and **Effort** at low to max
+(`claude --effort`); Default keeps Claude's own default. Both apply to that session only, and in a group to every
+session in it.
 
 ![Starting a session from New session; its row appears and turns Working](media/start.gif)
 

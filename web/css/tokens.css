@@ -58,6 +58,15 @@
   --accent:     light-dark(oklch(50% 0.2 340), oklch(74% 0.19 340));
   --accent-ink: light-dark(oklch(99% 0 0),     oklch(16% 0.02 340));
 
+  /* Power tiers, shared by the model and effort pickers: one ramp from the identity's warm magenta to a cool
+     violet, so more power reads as warmer. It stays inside 270–350, clear of the state hues, which keep their
+     meaning. Every step is text, at 4.5:1 or more on --surface-2. */
+  --tier-1: light-dark(oklch(50% 0.2 352),  oklch(75% 0.18 352));
+  --tier-2: light-dark(oklch(49% 0.19 332), oklch(75% 0.16 332));
+  --tier-3: light-dark(oklch(48% 0.18 310), oklch(75% 0.15 310));
+  --tier-4: light-dark(oklch(47% 0.17 290), oklch(75% 0.14 290));
+  --tier-5: light-dark(oklch(46% 0.16 272), oklch(75% 0.13 272));
+
   /* Inverted surface, for toasts. */
   --ink:    light-dark(oklch(21% 0.03 290), oklch(96% 0.008 290));
   --ink-fg: light-dark(oklch(98% 0.005 290), oklch(16% 0.02 290));

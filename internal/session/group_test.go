@@ -186,6 +186,12 @@ func TestStartGroupRefusals(t *testing.T) {
 	_, err = f.m.StartGroup(ctx, StartGroupRequest{Dirs: []string{f.repo}, Counts: map[string]int{f.repo: 2}, Worktree: true, Branch: "b"})
 	require.ErrorIs(t, err, ErrTicketsWorktree)
 
+	_, err = f.m.StartGroup(ctx, StartGroupRequest{Dirs: []string{f.repo}, Model: "gpt"})
+	require.ErrorIs(t, err, ErrBadModel)
+
+	_, err = f.m.StartGroup(ctx, StartGroupRequest{Dirs: []string{f.repo}, Effort: "ultra"})
+	require.ErrorIs(t, err, ErrBadEffort)
+
 	assert.Empty(t, f.tmux.started, "nothing starts when one repository cannot")
 }
 
