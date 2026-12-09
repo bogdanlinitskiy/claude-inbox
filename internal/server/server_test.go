@@ -53,6 +53,7 @@ type fakeSessions struct {
 	// conversations is what History lists; resumed are the conversations asked to resume.
 	conversations []session.Conversation
 	resumed       []string
+	resumedWith   []session.ResumeRequest
 	preview       transcript.Preview
 	changes       chan session.Change
 	subscribed    chan struct{}
@@ -136,8 +137,9 @@ func (f *fakeSessions) Conversations() ([]session.Conversation, error) {
 	return f.conversations, nil
 }
 
-func (f *fakeSessions) ResumeConversation(_ context.Context, claudeSessionID string) (session.Info, error) {
-	f.resumed = append(f.resumed, claudeSessionID)
+func (f *fakeSessions) ResumeConversation(_ context.Context, id string, req session.ResumeRequest) (session.Info, error) {
+	f.resumed = append(f.resumed, id)
+	f.resumedWith = append(f.resumedWith, req)
 	return f.Get(sessionID)
 }
 
@@ -570,6 +572,13 @@ func TestConversations(t *testing.T) {
 
 	assert.Equal(t, http.StatusCreated, w.Code)
 	assert.Equal(t, []string{conversation.ID}, f.sessions.resumed)
+
+	w = f.do(request(http.MethodPost, "/api/conversation/"+sessionID+"/resume", `{"model":"sonnet","effort":"low","title":"Card"}`))
+
+	assert.Equal(t, http.StatusCreated, w.Code)
+	assert.Equal(t, []string{conversation.ID, sessionID}, f.sessions.resumed)
+	assert.Equal(t, []session.ResumeRequest{{}, {Model: "sonnet", Effort: "low", Title: "Card"}}, f.sessions.resumedWith)
+	assert.Equal(t, http.StatusBadRequest, f.do(request(http.MethodPost, "/api/conversation/"+sessionID+"/resume", `{"modle":"x"}`)).Code)
 }
 
 func TestRename(t *testing.T) {

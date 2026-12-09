@@ -15,7 +15,8 @@ document.addEventListener('keydown', e => {
     return;
   }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
-  const flat = listed();
+  // The arrows move through the list, which a single session does not show.
+  const flat = soloLink() ? [] : listed();
   const idx = flat.findIndex(s => s.id === selectedId);
   if (e.key === 'ArrowDown' || e.key === 'j') {
     e.preventDefault();

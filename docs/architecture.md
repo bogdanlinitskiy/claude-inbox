@@ -179,7 +179,7 @@ Errors are `{message, code}`.
 | `GET /api/session/{id}/terminal` | WebSocket: the live terminal. |
 | `GET /api/conversations` | History: past conversations from the transcripts that no listed session holds, latest first. |
 | `GET /api/conversation/{id}/preview` | The first prompt, the last three prompts and Claude's last reply. |
-| `POST /api/conversation/{id}/resume` | `claude --resume <id>` in its folder as a new app session. 409 while it runs in a listed session or when its folder is gone. |
+| `POST /api/conversation/{id}/resume` | `claude --resume <id>` in its folder as a new app session, with no prompt. `{id}` is the conversation's Claude id, or the id of the app session that last held it, listed or archived (404 when neither is known). An optional body `{model, effort, title}` starts it with `--model` and `--effort` (the values `POST /api/sessions` takes) and names it. 409 while it runs in a listed session or when its folder is gone. |
 | `GET /api/repos` | The folders a session can start in, in the start form's order, each with the `group` heading it is listed under: the repositories Claude ran in before (latest first), the workspaces, then the other repositories under the roots; or, with `repo_groups` configured, the groups' repositories and workspaces in config order, then the workspaces no group lists. |
 | `GET /api/config` | `{ide, pr, stripPrefix, embedOrigin, primaryActions, secondaryActions}`: which optional buttons the page shows (`pr`: `gh` is on PATH), the prefix it leaves out of repository names, the origin that may frame it, and the actions as `{label, kind, text, input, confirm}` (`kind` is `send` or `run`, `text` the prompt or command). |
 | `GET /api/stream` | SSE: one message per state change, flagged `live`. |
@@ -317,7 +317,7 @@ Plain HTML, CSS and JavaScript, no build step. xterm.js and the fonts are vendor
 checksums in `VERSIONS`) and embedded, so the page loads nothing from the internet. The Terminal tab is an xterm.js instance on the WebSocket. Alerts use
 the browser Notification API: on a `live` change into Question or Permission, the page shows a notification (tag =
 session id), and clicking it focuses the window and selects that session. The Alerts toggle is kept in
-`localStorage`. A `#session=<id>` link selects that session.
+`localStorage`. A `#session=<id>` link selects that session; with `&only` after the id the page shows that session alone (the `solo` class on `<html>`, `responsive.css`).
 
 Actions: the primary chips render inside the composer, along the bottom of the reply box and beside its Send and
 Interrupt buttons (at most 60 drawn); `fitBar` keeps the ones of the first two rows, measured from the bar's own

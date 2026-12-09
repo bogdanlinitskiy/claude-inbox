@@ -1,16 +1,26 @@
 'use strict';
 
 // A link may name a session (#session=<id>), such as another local page's link to a session that waits on you.
-// A session that is not loaded yet is selected when it arrives (linkedId).
-function linkedSession() {
+// A session that is not loaded yet is selected when it arrives (linkedId). The id may be followed by words joined
+// with &; "only" (SOLO_WORD) shows that one session, as a page that frames it wants.
+function linkParts() {
   const hash = location.hash.slice(1);
-  if (!hash.startsWith(SESSION_HASH)) return null;
+  return hash.startsWith(SESSION_HASH) ? hash.slice(SESSION_HASH.length).split('&') : null;
+}
+
+function linkedSession() {
+  const parts = linkParts();
+  if (!parts) return null;
   try {
-    return decodeURIComponent(hash.slice(SESSION_HASH.length));
+    return decodeURIComponent(parts[0]);
   } catch {
     return null;
   }
 }
+
+const soloLink = () => !!linkParts()?.slice(1).includes(SOLO_WORD);
+// The solo class on <html> is what the style of the single session hangs on (responsive.css).
+const syncSolo = () => document.documentElement.classList.toggle('solo', soloLink());
 
 function followLink() {
   const id = linkedSession();
@@ -19,7 +29,10 @@ function followLink() {
   if (!linkedId) select(id);
 }
 
-window.addEventListener('hashchange', followLink);
+window.addEventListener('hashchange', () => {
+  syncSolo();
+  followLink();
+});
 
 function setConnection(text, down) {
   const el = $('#connection');
@@ -32,7 +45,8 @@ async function loadAll() {
   const seen = new Set(list.map(s => s.id));
   for (const id of [...sessions.keys()]) if (!seen.has(id)) sessions.delete(id);
   for (const s of list) sessions.set(s.id, s);
-  if (!sessions.has(selectedId) && !past.has(selectedId)) {
+  // A single session never falls back to the first one of the list: a link to a missing one says so.
+  if (!sessions.has(selectedId) && !past.has(selectedId) && !soloLink()) {
     const first = listed()[0];
     selectedId = first ? first.id : null;
   }
