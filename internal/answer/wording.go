@@ -14,9 +14,10 @@ import "regexp"
 
 const (
 	// menuFooter ends every menu Claude Code draws ("Esc to cancel · Tab to amend", "Enter to select · … · Esc to
-	// cancel"). A menu needs it: a past prompt written as a numbered list shows as "❯ 1. …" in the scrollback too,
-	// but with no footer under it.
-	menuFooter = "Esc to cancel"
+	// cancel"; newer releases write it in lower case, "tab to amend · … · esc to cancel", so it is matched in lower
+	// case). A menu needs it: a past prompt written as a numbered list shows as "❯ 1. …" in the scrollback too, but
+	// with no footer under it.
+	menuFooter = "esc to cancel"
 
 	// permissionQuestion opens a permission menu, in several wordings: "proceed?" (Bash), "make this edit to
 	// <file>?" (Edit), "allow Claude to fetch this content?" (WebFetch).

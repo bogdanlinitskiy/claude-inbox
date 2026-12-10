@@ -19,6 +19,16 @@ func TestParseMenuPermission(t *testing.T) {
 	assert.Equal(t, "No", menu.Options[3].Label)
 }
 
+// Newer Claude Code writes the footer in lower case: "tab to amend · … · esc to cancel".
+func TestParseMenuLowercaseFooter(t *testing.T) {
+	menu, ok := ParseMenu(screen(t, "permission-bash-lowercase-footer.txt"))
+
+	require.True(t, ok)
+	assert.Equal(t, "Do you want to proceed?", menu.Question)
+	require.Len(t, menu.Options, 2)
+	assert.Equal(t, "No", menu.Options[1].Label)
+}
+
 func TestParseMenuQuestionWithDescriptions(t *testing.T) {
 	menu, ok := ParseMenu(screen(t, "question-2-options.txt"))
 

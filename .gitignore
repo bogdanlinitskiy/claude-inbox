@@ -7,3 +7,6 @@ bin/
 # Editor and personal notes
 .idea/
 CLAUDE.local.md
+
+# Demos: designs to look at before they are built, deleted once applied (CLAUDE.md).
+/demos/
