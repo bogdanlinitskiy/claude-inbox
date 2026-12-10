@@ -66,7 +66,7 @@ func ParseMenu(screen string) (Menu, bool) {
 	described, footer := true, false
 	for i := first; i < len(lines); i++ {
 		line := lines[i]
-		if strings.Contains(line, menuFooter) {
+		if strings.Contains(strings.ToLower(line), menuFooter) {
 			footer = true
 			break
 		}
