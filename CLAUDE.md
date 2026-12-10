@@ -49,3 +49,19 @@ change in the browser. The reply's last line says `inbox reloaded`, or why it wa
 ```bash
 make install && tmux respawn-pane -k -t '=home-inbox:'
 ```
+
+**Check the page.** A change to `web/` is finished only after the reload and a headless check, before the reply
+calls it done. The page needs the login link, which holds the token: pass it straight from the file and never print
+it.
+
+```bash
+google-chrome --headless=new --disable-gpu --window-size=1500,1000 --virtual-time-budget=10000 \
+  --enable-logging=stderr --v=0 --screenshot=<scratchpad>/check.png "$(cat ~/.local/state/claude-inbox/serve.url)" \
+  2>&1 | grep CONSOLE
+```
+
+It prints no error, and the screenshot is read. A state the live sessions don't show is rendered from sample data
+in a scratchpad page that loads the app's CSS and script. The reply says what the check showed.
+
+**Demos** (a design to look at before it is built) go in `demos/`, which git ignores; the reply ends with the link
+that opens one, and it is deleted once its design is applied.
