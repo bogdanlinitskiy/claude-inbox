@@ -169,6 +169,11 @@ function renderList() {
     </section>`).join('');
 }
 
+// A framed single session that is not there says so, instead of an empty frame.
+const soloEmptyHtml = () => `<div class="empty-detail">${loaded
+  ? '<b>This session does not exist</b><span>It was closed or hidden in the Session Inbox, or the link is wrong.</span>'
+  : '<b>Loading the session…</b>'}</div>`;
+
 function renderDetail() {
   const s = sessions.get(selectedId);
   const detail = $('#detail');
@@ -185,7 +190,8 @@ function renderDetail() {
     $('#tabs').innerHTML = '';
     $('#reply').innerHTML = '';
     replyKey = '';
-    $('#pane').innerHTML = `<div class="empty-detail"><b>Nothing selected</b><span>Pick a session on the left, or start one with New session.</span></div>`;
+    $('#pane').innerHTML = soloLink() ? soloEmptyHtml()
+      : `<div class="empty-detail"><b>Nothing selected</b><span>Pick a session on the left, or start one with New session.</span></div>`;
     return;
   }
   detail.classList.remove('empty');

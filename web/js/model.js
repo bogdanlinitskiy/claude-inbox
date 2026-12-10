@@ -133,7 +133,7 @@ function apply(change) {
         selectedId = info.claudeSessionId;
         loadPast();
       } else {
-        const next = listed()[0];
+        const next = soloLink() ? null : listed()[0];
         selectedId = next ? next.id : null;
         $('#main').classList.remove('show-detail');
       }

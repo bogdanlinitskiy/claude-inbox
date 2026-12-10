@@ -1,5 +1,6 @@
 'use strict';
 
+syncSolo();
 renderAlerts();
 renderSound();
 render();

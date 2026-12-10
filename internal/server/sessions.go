@@ -164,8 +164,14 @@ func (s *Server) conversations(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, list)
 }
 
+// resumeConversation runs a past conversation again: {id} is its Claude id or the app session that last held it, and
+// an optional body {model, effort, title} picks how it starts. History sends none.
 func (s *Server) resumeConversation(w http.ResponseWriter, r *http.Request) {
-	info, err := s.cfg.Sessions.ResumeConversation(r.Context(), r.PathValue("id"))
+	var req session.ResumeRequest
+	if r.ContentLength != 0 && !decode(w, r, &req) {
+		return
+	}
+	info, err := s.cfg.Sessions.ResumeConversation(r.Context(), r.PathValue("id"), req)
 	if err != nil {
 		s.sessionError(w, r, err)
 		return

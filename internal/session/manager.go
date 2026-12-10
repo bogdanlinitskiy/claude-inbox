@@ -573,9 +573,25 @@ func (m *Manager) Preview(claudeSessionID string) (transcript.Preview, error) {
 	return p, err
 }
 
+// ResumeRequest is how a past conversation runs again: Model one of Models and Effort one of Efforts (empty keeps
+// claude's default), Title the page's name for the new session (empty takes the conversation's own).
+type ResumeRequest struct {
+	Model  string `json:"model"`
+	Effort string `json:"effort"`
+	Title  string `json:"title"`
+}
+
 // ResumeConversation runs a past conversation from Claude Code's transcripts again, as a new app session in its
-// folder, so the app can answer it.
-func (m *Manager) ResumeConversation(ctx context.Context, claudeSessionID string) (Info, error) {
+// folder, so the app can answer it. id is the conversation's Claude id, or the id of the app session that last held
+// it, listed or archived. It sends no prompt: the session opens on the conversation and waits.
+func (m *Manager) ResumeConversation(ctx context.Context, id string, req ResumeRequest) (Info, error) {
+	if err := checkLaunch(req.Model, req.Effort); err != nil {
+		return Info{}, err
+	}
+	claudeSessionID, err := m.conversationOf(id)
+	if err != nil {
+		return Info{}, err
+	}
 	c, err := transcript.Find(m.cfg.Transcripts, claudeSessionID)
 	if errors.Is(err, transcript.ErrNotFound) {
 		return Info{}, ErrNotFound
@@ -590,8 +606,37 @@ func (m *Manager) ResumeConversation(ctx context.Context, claudeSessionID string
 		return Info{}, fmt.Errorf("%w: %s", ErrNoFolder, c.Dir)
 	}
 	branch := m.branchOf(ctx, store.Meta{Dir: c.Dir})
-	meta := store.Meta{Ticket: TicketIn(m.cfg.TicketPattern, branch), Title: c.Title, Repo: filepath.Base(c.Dir), Dir: c.Dir}
-	return m.launch(ctx, meta, branch, append(m.claudeBase("", ""), resumeFlag, c.ID))
+	meta := store.Meta{Ticket: TicketIn(m.cfg.TicketPattern, branch), Title: cmp.Or(req.Title, c.Title), Repo: filepath.Base(c.Dir), Dir: c.Dir}
+	return m.launch(ctx, meta, branch, append(m.claudeBase(req.Model, req.Effort), resumeFlag, c.ID))
+}
+
+// conversationOf is the Claude id of the conversation id names: id itself when it is one, else the conversation of
+// the app session id, listed or archived. ErrNotFound when no session or conversation is known by id.
+func (m *Manager) conversationOf(id string) (string, error) {
+	if store.ValidClaudeID(id) {
+		return id, nil
+	}
+	m.mu.Lock()
+	listed := ""
+	e, ok := m.entries[id]
+	if ok {
+		listed = cmp.Or(e.state.ClaudeSessionID, e.meta.ClaudeID)
+	}
+	m.mu.Unlock()
+	if ok {
+		if listed == "" {
+			return "", ErrNotFound
+		}
+		return listed, nil
+	}
+	archived, err := m.cfg.Store.ArchivedMetas()
+	if err != nil {
+		return "", err
+	}
+	if i := slices.IndexFunc(archived, func(meta store.Meta) bool { return meta.ID == id }); i >= 0 && archived[i].ClaudeID != "" {
+		return archived[i].ClaudeID, nil
+	}
+	return "", ErrNotFound
 }
 
 // Rename changes the title the page shows; an empty title brings back the folder name. Only Title is assigned on

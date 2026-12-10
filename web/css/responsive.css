@@ -26,3 +26,19 @@
 
 ::view-transition-old(detail),
 ::view-transition-new(detail) { animation-duration: 160ms; }
+
+/* A link ending in &only (#session=<id>&only) shows that one session, for a page that frames it: the list, the top
+   bar and the session's own header go, and the tabs, the terminal and the message box fill the frame. The top bar
+   comes back only to say the connection is down. Unlayered like the rules above, so it wins over them. */
+html.solo .top:not(:has(#connection.down)) { display: none; }
+html.solo .top > :not(.top-actions), html.solo .top-actions > :not(#connection) { display: none; }
+html.solo .top { padding: var(--s2) 16px; }
+html.solo .app { padding: 0; row-gap: 0; }
+html.solo .banner { margin: var(--s2); }
+html.solo .main { grid-template-columns: minmax(0, 1fr); gap: 0; }
+html.solo .rail, html.solo .d-head { display: none; }
+html.solo :is(.tabs, .reply):empty { display: none; }
+html.solo .main .detail { display: grid; border: 0; border-radius: 0; box-shadow: none; }
+/* Without its header the pane's rows are tabs, session, message box; an empty pane is one row. */
+html.solo .main .detail { grid-template-rows: auto minmax(0, 1fr) auto; }
+html.solo .main .detail.empty { grid-template-rows: minmax(0, 1fr); }

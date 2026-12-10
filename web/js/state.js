@@ -51,6 +51,8 @@ const tabs = new Map();
 const drafts = new Map();
 let selectedId = null;
 const SESSION_HASH = 'session=';
+// A word after the id (#session=<id>&only) shows that session alone: no list, no top bar, no session header.
+const SOLO_WORD = 'only';
 let linkedId = null;
 let filter = 'all';
 // Set by the ticket chip in a row: the rail narrows to one ticket, still split into state blocks, so the

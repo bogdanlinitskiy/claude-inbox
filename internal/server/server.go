@@ -43,7 +43,7 @@ type Sessions interface {
 	Message(ctx context.Context, id, prompt string) (session.Info, error)
 	Interrupt(ctx context.Context, id string) (session.Info, error)
 	Conversations() ([]session.Conversation, error)
-	ResumeConversation(ctx context.Context, claudeSessionID string) (session.Info, error)
+	ResumeConversation(ctx context.Context, id string, req session.ResumeRequest) (session.Info, error)
 	Preview(claudeSessionID string) (transcript.Preview, error)
 	Rename(id, title string) (session.Info, error)
 	Pin(id string, pinned bool) (session.Info, error)

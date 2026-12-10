@@ -16,7 +16,7 @@ function select(id, show = true) {
   closeArmed = null;
   closeMenu();
   // The address names the selected session, so a link (#session=<id>) to another one is a change the page sees.
-  history.replaceState(null, '', `#${SESSION_HASH}${encodeURIComponent(id)}`);
+  history.replaceState(null, '', `#${SESSION_HASH}${encodeURIComponent(id)}${soloLink() ? `&${SOLO_WORD}` : ''}`);
   withTransition(() => {
     render();
     const row = document.querySelector(`.row[data-id="${CSS.escape(id)}"]`);

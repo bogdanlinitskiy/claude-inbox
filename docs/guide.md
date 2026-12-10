@@ -186,6 +186,10 @@ A screen reader hears how many sessions need you each time that number changes.
 `#session=<id>` in the URL selects that session once it is loaded — useful for another local page that links to
 the session waiting on you.
 
+`#session=<id>&only` shows that session alone, for a page that frames it: no list, no top bar and no session
+header, so the tabs, the terminal and the message box fill the frame. The up and down keys do not leave the session.
+A session that is not there gets a message that says so. The top bar shows only when the connection is down.
+
 ## Restarts
 
 Stopping `serve` leaves the Claude sessions running in tmux. Start it again and it rebuilds their state from the

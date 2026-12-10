@@ -1261,7 +1261,7 @@ func TestResumeConversation(t *testing.T) {
 	f.branch = "PROJ-1600-bonus"
 	f.transcript(t, discoveredID, f.repo)
 
-	info, err := f.m.ResumeConversation(context.Background(), discoveredID)
+	info, err := f.m.ResumeConversation(context.Background(), discoveredID, ResumeRequest{})
 
 	require.NoError(t, err)
 	assert.Equal(t, "PROJ-1600", info.Ticket, "the ticket of the branch the folder is on now")
@@ -1288,7 +1288,7 @@ func TestResumeConversationRefusals(t *testing.T) {
 
 	t.Run("no transcript", func(t *testing.T) {
 		f := newFixture(t)
-		_, err := f.m.ResumeConversation(ctx, discoveredID)
+		_, err := f.m.ResumeConversation(ctx, discoveredID, ResumeRequest{})
 		require.ErrorIs(t, err, ErrNotFound)
 		assert.Empty(t, f.tmux.started)
 	})
@@ -1298,7 +1298,7 @@ func TestResumeConversationRefusals(t *testing.T) {
 		f.transcript(t, discoveredID, f.repo)
 		f.discovered(t, false)
 		f.m.discover(ctx)
-		_, err := f.m.ResumeConversation(ctx, discoveredID)
+		_, err := f.m.ResumeConversation(ctx, discoveredID, ResumeRequest{})
 		require.ErrorIs(t, err, ErrStillRunning)
 		assert.Empty(t, f.tmux.started)
 	})
@@ -1306,10 +1306,36 @@ func TestResumeConversationRefusals(t *testing.T) {
 	t.Run("folder gone", func(t *testing.T) {
 		f := newFixture(t)
 		f.transcript(t, discoveredID, filepath.Join(t.TempDir(), "gone"))
-		_, err := f.m.ResumeConversation(ctx, discoveredID)
+		_, err := f.m.ResumeConversation(ctx, discoveredID, ResumeRequest{})
 		require.ErrorIs(t, err, ErrNoFolder)
 		assert.Empty(t, f.tmux.started)
 	})
+}
+
+// TestResumeAClosedSession: the app session that last held a conversation names it after it was closed, and the
+// conversation runs again on the model, the effort and the title asked for, with no prompt.
+func TestResumeAClosedSession(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	f.tmux.exitOnSlashExit = true
+	f.transcript(t, discoveredID, f.repo)
+	closed := f.start(t, "PROJ-1", "")
+	f.hook(t, closed.ID, map[string]any{"hook_event_name": "SessionStart", "session_id": discoveredID})
+	f.m.pollEvents()
+	require.NoError(t, f.m.Close(ctx, closed.ID))
+	const title = "Card title"
+
+	info, err := f.m.ResumeConversation(ctx, closed.ID, ResumeRequest{Model: "sonnet", Effort: "low", Title: title})
+
+	require.NoError(t, err)
+	assert.Equal(t, title, info.Title)
+	started := f.tmux.started[len(f.tmux.started)-1]
+	assert.Equal(t, []string{"claude", "--settings", f.store.HookSettingsPath(), "--permission-mode", "auto", modelFlag, "sonnet", effortFlag, "low", resumeFlag, discoveredID}, started.Command)
+
+	_, err = f.m.ResumeConversation(ctx, "abcdefgh", ResumeRequest{})
+	require.ErrorIs(t, err, ErrNotFound, "an app session the app never had")
+	_, err = f.m.ResumeConversation(ctx, discoveredID, ResumeRequest{Model: "gpt"})
+	require.ErrorIs(t, err, ErrBadModel)
 }
 
 func TestConversationsLeaveOutListedSessions(t *testing.T) {
