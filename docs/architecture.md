@@ -330,6 +330,11 @@ Framed by `embed_origin`, the page adds the `framed` class (transparent backgrou
 parent and applies the `home:theme` answers, which it accepts from that origin only. Its own requests still go to
 its own origin, so the embed origin is not added to the allowed `Origin`s.
 
+Whenever the session shown in the detail pane changes, a framed page posts `{type: 'inbox:session', id, title}` to the parent
+(`null`s when none is open; the title is the one the list shows). Home puts it into its window title, and the page's own
+`document.title` reads `<title> · Session Inbox`: the activity recorder logs the window title with every click and typed
+message, so it can tell which session they went to.
+
 ## Edge cases
 
 | Case | Handling |
