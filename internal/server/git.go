@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/bogdanlinitskiy/claude-inbox/internal/gitdiff"
 	"github.com/bogdanlinitskiy/claude-inbox/internal/state"
 )
 
@@ -71,6 +72,32 @@ func (s *Server) openPR(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	url, err := s.cfg.OpenPR(ctx, dir)
 	s.gitResult(w, gitResponse{URL: url}, err)
+}
+
+// pulls lists the pull requests that name the session's ticket, for an action's input to pick from. A session
+// without a ticket has none.
+func (s *Server) pulls(w http.ResponseWriter, r *http.Request) {
+	if s.cfg.Pulls == nil {
+		writeError(w, http.StatusNotFound, codeNotFound, "gh is not installed, so the app cannot find pull requests.")
+		return
+	}
+	info, err := s.cfg.Sessions.Get(r.PathValue("id"))
+	if err != nil {
+		s.sessionError(w, r, err)
+		return
+	}
+	if info.Ticket == "" || info.Dir == "" {
+		writeJSON(w, http.StatusOK, []gitdiff.Pull{})
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), gitTimeout)
+	defer cancel()
+	list, err := s.cfg.Pulls(ctx, info.Dir, info.Ticket)
+	if err != nil {
+		writeError(w, http.StatusConflict, codeConflict, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, list)
 }
 
 // gitDir is the session's folder. A commit waits for Claude's turn to end, so it never takes a half-made edit;

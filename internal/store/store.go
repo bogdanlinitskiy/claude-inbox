@@ -385,11 +385,39 @@ func (d Dir) Archive(id string) error {
 	if err != nil {
 		return err
 	}
-	for _, path := range []string{meta, events} {
-		target := filepath.Join(d.root, archiveDir, filepath.Base(path))
+	if err := moveInto(meta, filepath.Join(d.root, archiveDir, filepath.Base(meta)), false); err != nil {
+		return err
+	}
+	// A session can be archived twice: Close archives what the poll archived a moment before, when the session's
+	// end came in while Close waited for it. The events of the second time go after those of the first.
+	return moveInto(events, filepath.Join(d.root, archiveDir, filepath.Base(events)), true)
+}
+
+// moveInto moves path to target; with appendTo, onto the end of a target that exists. A missing path is no error.
+func moveInto(path, target string, appendTo bool) error {
+	if _, err := os.Stat(target); !appendTo || errors.Is(err, os.ErrNotExist) {
 		if err := os.Rename(path, target); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("archive %s: %w", filepath.Base(path), err)
 		}
+		return nil
+	}
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("archive %s: %w", filepath.Base(path), err)
+	}
+	f, err := os.OpenFile(target, os.O_APPEND|os.O_WRONLY, fileMode)
+	if err != nil {
+		return fmt.Errorf("archive %s: %w", filepath.Base(path), err)
+	}
+	_, writeErr := f.Write(data)
+	if err := errors.Join(writeErr, f.Close()); err != nil {
+		return fmt.Errorf("archive %s: %w", filepath.Base(path), err)
+	}
+	if err := os.Remove(path); err != nil {
+		return fmt.Errorf("archive %s: %w", filepath.Base(path), err)
 	}
 	return nil
 }

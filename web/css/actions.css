@@ -97,6 +97,29 @@
     }
   }
 
+  /* An action's Alt key, quiet: it is a hint for the keyboard, not a second label. */
+  .act-key {
+    margin-left: 2px; padding: 0 4px; min-width: 0; box-shadow: none;
+    font: 600 10px var(--font-mono); color: var(--faint); background: var(--surface-2); border-radius: 4px;
+  }
+
+  /* What an action's input offers to pick, under its field. */
+  .act-menu .suggest {
+    grid-column: 1 / -1; display: grid; gap: 3px; margin-top: 6px; max-height: 220px; overflow: auto;
+    &.muted { font: 500 var(--t-xs) var(--font-ui); color: var(--faint); }
+    & .pick-pr {
+      display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center;
+      padding: 5px 8px; border: 0; border-radius: var(--r-control); text-align: left;
+      background: var(--surface-2); color: var(--fg); font: 500 var(--t-sm) var(--font-ui);
+      &:hover { background: var(--surface-3); }
+      & b { font: 600 var(--t-xs) var(--font-mono); }
+      & .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      & .st { font: 600 10.5px var(--font-mono); color: var(--muted); }
+      & .st-open { color: var(--done); }
+      & .st-merged { color: var(--accent); }
+    }
+  }
+
   .kind {
     font: 600 10.5px var(--font-mono); padding: 2px 7px; border-radius: var(--r-pill);
     &.send { color: var(--work); background: color-mix(in oklab, var(--work) 15%, transparent); }

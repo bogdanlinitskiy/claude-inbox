@@ -119,6 +119,48 @@
     }
   }
 
+  /* Answer by points: one row per numbered question, the reply it makes underneath. */
+  .ask.k-points { --tone: var(--accent); }
+  .points { display: grid; gap: 4px; max-height: 32vh; overflow: auto; }
+  .pt {
+    display: grid; grid-template-columns: 22px minmax(0, 1fr) auto minmax(120px, 240px); gap: 10px; align-items: center;
+    padding: 5px 6px 5px 8px; border-radius: var(--r-control); background: var(--surface-2);
+    & .pt-n { font: 650 var(--t-sm) var(--font-mono); color: var(--accent); }
+    & .pt-q { font: 500 var(--t-sm) var(--font-ui); overflow-wrap: anywhere; }
+    & .pt-seg { display: inline-flex; gap: 4px; }
+    & .pt-seg button {
+      height: 26px; padding: 0 9px; border-radius: var(--r-control); border: 1px solid var(--line-2);
+      background: var(--surface-3); color: var(--fg); font: 600 var(--t-xs) var(--font-ui);
+    }
+    & .pt-seg button[aria-pressed="true"][data-answer="yes"] { border-color: var(--done); background: color-mix(in oklab, var(--done) 18%, transparent); }
+    & .pt-seg button[aria-pressed="true"][data-answer="no"] { border-color: var(--fail); background: color-mix(in oklab, var(--fail) 16%, transparent); }
+    & .pt-seg button[aria-pressed="true"][data-answer="later"] { border-color: var(--info); background: color-mix(in oklab, var(--info) 16%, transparent); }
+    & .pt-note {
+      min-width: 0; height: 28px; padding: 0 9px; border-radius: var(--r-control);
+      border: 1px solid var(--line); background: var(--surface-1); color: var(--fg); font: 400 var(--t-sm) var(--font-ui);
+      &:focus { outline: 0; border-color: var(--accent); }
+    }
+  }
+  .points-foot { display: flex; align-items: flex-end; gap: var(--s2); }
+  .points-preview {
+    flex: 1; margin: 0; padding: 7px 10px; border-radius: var(--r-control); max-height: 7.5em; overflow: auto;
+    background: var(--term-bg); color: var(--term-fg); font: 500 12px/1.5 var(--font-mono); white-space: pre-wrap;
+  }
+  @container (max-width: 640px) {
+    .pt { grid-template-columns: 22px minmax(0, 1fr); }
+    .pt .pt-seg, .pt .pt-note { grid-column: 2; }
+  }
+
+  /* The screenshot attached to the next message, above the box it goes with. */
+  .shot {
+    display: flex; align-items: center; gap: 10px; width: fit-content; max-width: calc(100% - 24px);
+    margin: 8px 12px 0; padding: 5px 6px 5px 5px; border-radius: var(--r-control); background: var(--surface-3);
+    & img { width: 72px; height: 44px; object-fit: cover; border-radius: 4px; background: var(--term-bg); }
+    & .shot-meta { display: grid; min-width: 0; font: 500 var(--t-xs) var(--font-ui); color: var(--muted); }
+    & .shot-meta b { color: var(--fg); font-weight: 600; font-size: var(--t-sm); }
+    & .shot-meta code { font: 500 10.5px var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  }
+
   .delivery {
     font: 500 var(--t-sm) var(--font-ui); color: var(--muted);
     &.failed { color: var(--fail); font-weight: 600; }

@@ -63,6 +63,8 @@ type Config struct {
 	Commit func(ctx context.Context, dir, message string, paths []string) (string, error)
 	Push   func(ctx context.Context, dir string) (string, error)
 	OpenPR func(ctx context.Context, dir string) (string, error)
+	// Pulls finds the pull requests that name a ticket; nil without gh, which leaves an action's input unsuggested.
+	Pulls func(ctx context.Context, dir, ticket string) ([]gitdiff.Pull, error)
 	// Web holds the page; index.html is served at /.
 	Web fs.FS
 	// StripPrefix is left out of repository names on the page.
@@ -73,7 +75,11 @@ type Config struct {
 	// PrimaryActions show over the reply box, SecondaryActions in the Actions menu; an action may be in both.
 	PrimaryActions   []action.Action
 	SecondaryActions []action.Action
-	Logger           *slog.Logger
+	// Presets are the start form's kinds of session.
+	Presets []action.Preset
+	// Screenshots is the folder the reply box attaches the newest screenshot from; empty hides the button.
+	Screenshots string
+	Logger      *slog.Logger
 }
 
 type Server struct {
@@ -107,6 +113,9 @@ func New(cfg Config) *Server {
 	api.HandleFunc("POST /api/session/{id}/push", s.push)
 	api.HandleFunc("POST /api/session/{id}/pr", s.openPR)
 	api.HandleFunc("POST /api/session/{id}/open-ide", s.openIDE)
+	api.HandleFunc("GET /api/session/{id}/pulls", s.pulls)
+	api.HandleFunc("GET /api/screenshots/latest", s.latestScreenshot)
+	api.HandleFunc("GET /api/screenshots/{name}", s.screenshot)
 	api.HandleFunc("GET /api/session/{id}/terminal", s.terminal)
 	api.HandleFunc("GET /api/conversations", s.conversations)
 	api.HandleFunc("POST /api/conversation/{id}/resume", s.resumeConversation)
@@ -149,18 +158,21 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 // pageConfig tells the page which optional buttons have something behind them, how to shorten repository
 // names, and the configured actions.
 type pageConfig struct {
-	IDE              bool         `json:"ide"`
-	PR               bool         `json:"pr"`
-	StripPrefix      string       `json:"stripPrefix"`
-	EmbedOrigin      string       `json:"embedOrigin"`
-	PrimaryActions   []pageAction `json:"primaryActions"`
-	SecondaryActions []pageAction `json:"secondaryActions"`
+	IDE              bool            `json:"ide"`
+	PR               bool            `json:"pr"`
+	StripPrefix      string          `json:"stripPrefix"`
+	EmbedOrigin      string          `json:"embedOrigin"`
+	PrimaryActions   []pageAction    `json:"primaryActions"`
+	SecondaryActions []pageAction    `json:"secondaryActions"`
+	Presets          []action.Preset `json:"presets"`
+	Screenshots      bool            `json:"screenshots"`
 }
 
 func (s *Server) pageConfig(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, pageConfig{
 		IDE: s.cfg.OpenIDE != nil, PR: s.cfg.OpenPR != nil, StripPrefix: s.cfg.StripPrefix, EmbedOrigin: s.cfg.EmbedOrigin,
 		PrimaryActions: pageActions(s.cfg.PrimaryActions), SecondaryActions: pageActions(s.cfg.SecondaryActions),
+		Presets: append([]action.Preset{}, s.cfg.Presets...), Screenshots: s.cfg.Screenshots != "",
 	})
 }
 

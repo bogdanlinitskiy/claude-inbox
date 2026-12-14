@@ -7,6 +7,7 @@ const actionKey = (s, list, i) => `${s.id}:${list}:${i}`;
 // the one thing you need before pressing: where does this go. Both are ASCII, so both are in the embedded font
 // subsets; a prettier chevron is not, and would be a box on a machine with nothing to fall back to.
 const glyph = a => (a.kind === 'run' ? '<span class="glyph sh">$</span>' : '<span class="glyph">&gt;</span>');
+const keyHint = a => (a.key ? `<kbd class="act-key" aria-hidden="true">Alt ${esc(a.key.toUpperCase())}</kbd>` : '');
 
 // actionBlocked says why an action cannot act on this session now; empty when it can. The server checks again.
 function actionBlocked(s, a) {
@@ -26,7 +27,7 @@ function actionBarHtml(s) {
     const why = actionBlocked(s, a);
     const running = runningActions.has(key);
     const label = running ? `${a.label}…` : armedAction === key ? `Click again: ${a.label}` : a.label;
-    return `<button type="button" class="chip${armedAction === key ? ' armed' : ''}" data-action="${i}" title="${esc(why || a.text)}"${why || running ? ' disabled' : ''}>${glyph(a)}${esc(label)}</button>`;
+    return `<button type="button" class="chip${armedAction === key ? ' armed' : ''}" data-action="${i}" title="${esc(why || a.text)}"${a.key ? ` aria-keyshortcuts="Alt+${esc(a.key.toUpperCase())}"` : ''}${why || running ? ' disabled' : ''}>${glyph(a)}${esc(label)}${keyHint(a)}</button>`;
   }).join('');
   // The bar sits along the bottom of the composer, so its place says what it is; only a screen reader, which
   // has no place to read, needs the name.
@@ -130,6 +131,7 @@ function openMenu(list, anchor, only) {
   placeMenu();
   renderMenuItems();
   if (only === undefined) $('#act-search').focus();
+  else if (actionsOf(list)[only]?.suggest === SUGGEST_PULLS) loadPulls(s);
 }
 
 // placeMenu puts the menu under its button (secondary) or over it (primary), right edges aligned.
@@ -184,10 +186,10 @@ function renderMenuItems() {
   $('#act-items').innerHTML = matches.slice(0, MAX_MENU_ROWS).map(({ a, i }, n) => {
     const key = actionKey(s, menu.list, i);
     const why = actionBlocked(s, a);
-    const side = `${a.confirm ? '<kbd>asks first</kbd>' : ''}<span class="kind ${a.kind}">${a.kind}</span>`;
+    const side = `${keyHint(a)}${a.confirm ? '<kbd>asks first</kbd>' : ''}<span class="kind ${a.kind}">${a.kind}</span>`;
     const note = why || (armedAction === key ? `Press Enter or click again to ${a.kind === 'run' ? 'run' : 'send'} it.` : '');
     const input = menu.inputIndex === i
-      ? `<form class="inp" data-input-form="${i}"><input id="act-input" placeholder="${esc(a.input)}" aria-label="${esc(a.input)}" autocomplete="off"><button class="btn small primary" type="submit">${a.kind === 'run' ? 'Run' : 'Send'}</button></form>`
+      ? `<form class="inp" data-input-form="${i}"><input id="act-input" placeholder="${esc(a.input)}" aria-label="${esc(a.input)}" autocomplete="off"><button class="btn small primary" type="submit">${a.kind === 'run' ? 'Run' : 'Send'}</button></form>${suggestHtml(a)}`
       : '';
     return `<div class="mi${n === menu.sel ? ' hl' : ''}${why ? ' off' : ''}" data-menu-index="${i}" role="option" aria-selected="${n === menu.sel}">
       <b>${highlight(a.label, words)}</b><span class="sub">${highlight(a.text, words)}</span><span class="side">${side}</span>
@@ -206,6 +208,51 @@ function renderMenuItems() {
   $('#act-items .mi.hl')?.scrollIntoView({ block: 'nearest' });
 }
 
+// suggestHtml lists what an action's input offers to pick; a pick fills the field, Send still sends it.
+function suggestHtml(a) {
+  if (a.suggest !== SUGGEST_PULLS) return '';
+  const p = menu.pulls;
+  if (!p) return '<div class="suggest muted">Finding the pull requests of this ticket…</div>';
+  if (p.error) return `<div class="suggest muted">${esc(p.error)}</div>`;
+  if (!p.list.length) return '<div class="suggest muted">No pull request names this ticket.</div>';
+  return `<div class="suggest" role="group" aria-label="Pull requests of this ticket">${p.list.map(pr => `<button type="button" class="pick-pr" data-pick-input="${esc(pr.ref)}">
+    <b>${esc(pr.ref)}</b><span class="t">${esc(pr.title)}</span><span class="st st-${esc(pr.state)}">${esc(pr.state)}</span></button>`).join('')}</div>`;
+}
+
+async function loadPulls(s) {
+  const m = menu;
+  try {
+    m.pulls = { list: await api('GET', `/api/session/${encodeURIComponent(s.id)}/pulls`) };
+  } catch (err) {
+    m.pulls = { list: [], error: errorText(err) };
+  }
+  if (menu === m) renderMenuItems();
+}
+
+// actByKey acts with the action whose key is key, primary first; one with an input opens its field instead.
+function actByKey(key) {
+  const s = sessions.get(selectedId);
+  if (!s) return false;
+  for (const list of [PRIMARY, SECONDARY]) {
+    const i = actionsOf(list).findIndex(a => a.key === key);
+    if (i < 0) continue;
+    if (!actionsOf(list)[i].input) {
+      activate(s, list, i);
+      return true;
+    }
+    // A chip that does not fit is behind "+N more", which is then shown.
+    const chip = list === PRIMARY && document.querySelector(`#act-bar [data-action="${i}"]:not([hidden])`);
+    if (chip) {
+      openMenu(PRIMARY, chip, i);
+    } else {
+      openMenu(list, document.querySelector(list === PRIMARY ? '[data-act="more-actions"]' : '[data-act="actions"]'));
+      if (menu) pickInMenu(i);
+    }
+    return true;
+  }
+  return false;
+}
+
 function pickInMenu(i) {
   const s = sessions.get(menu.sessionId);
   if (!s) return;
@@ -213,7 +260,9 @@ function pickInMenu(i) {
   if (a?.input && menu.inputIndex !== i) {
     menu.inputIndex = i;
     menu.inputValue = '';
+    menu.pulls = null;
     renderMenuItems();
+    if (a.suggest === SUGGEST_PULLS) loadPulls(s);
     return;
   }
   if (a?.input && !menu.inputValue.trim()) {
@@ -267,6 +316,12 @@ actMenu.addEventListener('submit', e => {
 });
 
 actMenu.addEventListener('click', e => {
+  const pick = e.target.closest('[data-pick-input]');
+  if (pick) {
+    menu.inputValue = pick.dataset.pickInput;
+    renderMenuItems();
+    return;
+  }
   const row = e.target.closest('.mi');
   if (!row || e.target.closest('form') || row.classList.contains('off')) return;
   const i = Number(row.dataset.menuIndex);

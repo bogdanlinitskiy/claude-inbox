@@ -250,9 +250,10 @@ func runServe(args []string) error {
 	srv := &http.Server{
 		Handler: server.New(server.Config{
 			Port: f.port, Token: token, Sessions: sessions, Diff: gitdiff.Compute,
-			Commit: gitdiff.Commit, Push: gitdiff.Push, OpenPR: openPR(),
+			Commit: gitdiff.Commit, Push: gitdiff.Push, OpenPR: openPR(), Pulls: ticketPulls(),
 			OpenIDE: openIDE(f.ide, logger), Web: web.Files, StripPrefix: f.stripPrefix, EmbedOrigin: embed,
-			PrimaryActions: cfg.PrimaryActions, SecondaryActions: cfg.SecondaryActions, Logger: logger,
+			PrimaryActions: cfg.PrimaryActions, SecondaryActions: cfg.SecondaryActions, Presets: cfg.Presets,
+			Screenshots: cfg.Screenshots, Logger: logger,
 		}),
 		ReadHeaderTimeout: readHeaderTimeout,
 	}
@@ -331,6 +332,13 @@ func openPR() func(ctx context.Context, dir string) (string, error) {
 		return nil
 	}
 	return gitdiff.OpenPR
+}
+
+func ticketPulls() func(ctx context.Context, dir, ticket string) ([]gitdiff.Pull, error) {
+	if _, err := exec.LookPath("gh"); err != nil {
+		return nil
+	}
+	return gitdiff.TicketPulls
 }
 
 // runTmuxName prints the name claude-tmux gives a session in the current folder, from the same config as serve:

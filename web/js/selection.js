@@ -90,6 +90,15 @@ async function act(s, action, target) {
     case 'actions':
       if (menu?.list === SECONDARY) closeMenu(); else openMenu(SECONDARY, target);
       break;
+    case 'screenshot':
+      attachShot();
+      break;
+    case 'unshot':
+      dropShot(s);
+      break;
+    case 'send-points':
+      sendPoints(s);
+      break;
     case 'more-actions':
       if (menu?.list === PRIMARY && menu.only === undefined) closeMenu(); else openMenu(PRIMARY, target);
       break;
@@ -196,9 +205,11 @@ $('#detail').addEventListener('click', e => {
     select(pick.dataset.pick);
     return;
   }
-  const t = e.target.closest('[data-tab],[data-opt],[data-act],[data-allow],[data-trust],[data-action]');
+  const t = e.target.closest('[data-tab],[data-opt],[data-act],[data-allow],[data-trust],[data-action],[data-answer]');
   if (!t) return;
-  if (t.dataset.tab) {
+  if (t.dataset.answer) {
+    pickPointAnswer(s, Number(t.dataset.point), t.dataset.answer);
+  } else if (t.dataset.tab) {
     tabs.set(s.id, t.dataset.tab);
     renderDetail();
   } else if (t.dataset.opt !== undefined) {
@@ -223,11 +234,13 @@ $('#detail').addEventListener('submit', e => {
     return;
   }
   const input = $('#reply-input');
-  if (s && input) submitText(s, input.value);
+  if (s && input) submitText(s, withShot(s, input.value));
 });
 
 // The reply box grows with its text through field-sizing: content in css/answer.css, so nothing measures it here.
 $('#detail').addEventListener('input', e => {
+  const s = sessions.get(selectedId);
+  if (s && e.target.dataset.pointNote) typePointNote(s, Number(e.target.dataset.pointNote), e.target.value);
   if (e.target.id !== 'reply-input') return;
   if (selectedId) drafts.set(selectedId, e.target.value);
 });

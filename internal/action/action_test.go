@@ -25,10 +25,43 @@ func TestValidate(t *testing.T) {
 		{name: "placeholder in run", action: Action{Label: "Checkout", Run: "git switch {input}", Input: "Branch"}, wantErr: true},
 		{name: "input without placeholder", action: Action{Label: "Ticket", Send: "Work on it", Input: "Ticket id"}, wantErr: true},
 		{name: "placeholder without input", action: Action{Label: "Ticket", Send: "Work on {input}"}, wantErr: true},
+		{name: "key", action: Action{Label: "Next", Send: "What next?", Key: "n"}},
+		{name: "key of two letters", action: Action{Label: "Next", Send: "What next?", Key: "nx"}, wantErr: true},
+		{name: "uppercase key", action: Action{Label: "Next", Send: "What next?", Key: "N"}, wantErr: true},
+		{name: "the screenshot key", action: Action{Label: "Next", Send: "What next?", Key: ScreenshotKey}, wantErr: true},
+		{name: "suggest pull requests", action: Action{Label: "Merged", Send: "{input} is merged", Input: "Pull request", Suggest: SuggestPullRequests}},
+		{name: "suggest something else", action: Action{Label: "Merged", Send: "{input} is merged", Input: "Pull request", Suggest: "branches"}, wantErr: true},
+		{name: "suggest without input", action: Action{Label: "Merged", Send: "Merged", Suggest: SuggestPullRequests}, wantErr: true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			err := tc.action.Validate()
+			if tc.wantErr {
+				assert.Error(t, err)
+			} else {
+				assert.NoError(t, err)
+			}
+		})
+	}
+}
+
+func TestValidatePreset(t *testing.T) {
+	cases := []struct {
+		name    string
+		preset  Preset
+		wantErr bool
+	}{
+		{name: "title and prompt", preset: Preset{Label: "Review", Title: "{ticket}: review", Prompt: "/review {ticket}", Repo: "app"}},
+		{name: "prompt only", preset: Preset{Label: "Retro", Prompt: "/retro"}},
+		{name: "input in the prompt", preset: Preset{Label: "Reply", Prompt: "Answer {input}", Input: "Link"}},
+		{name: "no label", preset: Preset{Label: " ", Prompt: "x"}, wantErr: true},
+		{name: "fills nothing", preset: Preset{Label: "Empty"}, wantErr: true},
+		{name: "input never used", preset: Preset{Label: "Reply", Prompt: "Answer it", Input: "Link"}, wantErr: true},
+		{name: "placeholder without input", preset: Preset{Label: "Reply", Prompt: "Answer {input}"}, wantErr: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := tc.preset.Validate()
 			if tc.wantErr {
 				assert.Error(t, err)
 			} else {

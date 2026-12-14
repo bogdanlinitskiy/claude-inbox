@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"regexp"
 	"strings"
 	"syscall"
 	"time"
@@ -15,6 +16,12 @@ import (
 const (
 	// InputPlaceholder in a send action's text is replaced by what the user typed.
 	InputPlaceholder = "{input}"
+	// TicketPlaceholder in a preset's title or first message is replaced by the start form's Ticket field.
+	TicketPlaceholder = "{ticket}"
+	// ScreenshotKey is the page's own Alt+key that attaches the newest screenshot, so no action may take it.
+	ScreenshotKey = "i"
+	// SuggestPullRequests offers the session ticket's pull requests as the input.
+	SuggestPullRequests = "pull_requests"
 	// InputEnv carries what the user typed to a run action's command; never spliced into the command itself.
 	InputEnv = "INBOX_INPUT"
 	// Timeout stops a run action's command and everything it started.
@@ -36,7 +43,13 @@ type Action struct {
 	Input string `json:"input,omitempty"`
 	// Confirm makes the page ask for a second click before acting.
 	Confirm bool `json:"confirm,omitempty"`
+	// Key, one letter, acts with Alt+Key from anywhere on the page, the reply box included.
+	Key string `json:"key,omitempty"`
+	// Suggest names what the input field offers to pick from: SuggestPullRequests.
+	Suggest string `json:"suggest,omitempty"`
 }
+
+var keyPattern = regexp.MustCompile(`^[a-z]$`)
 
 // Validate refuses an entry that cannot work as written.
 func (a Action) Validate() error {
@@ -49,6 +62,41 @@ func (a Action) Validate() error {
 		return fmt.Errorf("run does not replace %s; read $%s instead", InputPlaceholder, InputEnv)
 	case a.Send != "" && (a.Input != "") != strings.Contains(a.Send, InputPlaceholder):
 		return fmt.Errorf("send needs %s exactly when input is set", InputPlaceholder)
+	case a.Key != "" && !keyPattern.MatchString(a.Key):
+		return errors.New("key must be one lowercase letter, a to z")
+	case a.Key == ScreenshotKey:
+		return fmt.Errorf("key %q attaches the newest screenshot", ScreenshotKey)
+	case a.Suggest != "" && a.Suggest != SuggestPullRequests:
+		return fmt.Errorf("suggest can only be %q", SuggestPullRequests)
+	case a.Suggest != "" && a.Input == "":
+		return errors.New("suggest needs input: it offers what to put in it")
+	}
+	return nil
+}
+
+// Preset is one entry of presets: a kind of session the start form fills in with one click.
+type Preset struct {
+	Label string `json:"label"`
+	// Title and Prompt fill the form's Title and First message; TicketPlaceholder takes its Ticket field, and
+	// InputPlaceholder the field Input names.
+	Title  string `json:"title,omitempty"`
+	Prompt string `json:"prompt,omitempty"`
+	// Repo, a repository's name as the form lists it, is picked when set.
+	Repo string `json:"repo,omitempty"`
+	// Input, when set, is the label of a field the form shows for this preset, e.g. a link.
+	Input string `json:"input,omitempty"`
+}
+
+// Validate refuses a preset that fills nothing in, or asks for an input it never uses.
+func (p Preset) Validate() error {
+	uses := strings.Contains(p.Title, InputPlaceholder) || strings.Contains(p.Prompt, InputPlaceholder)
+	switch {
+	case strings.TrimSpace(p.Label) == "":
+		return errors.New("label is empty")
+	case p.Title == "" && p.Prompt == "":
+		return errors.New("set title, prompt or both")
+	case (p.Input != "") != uses:
+		return fmt.Errorf("title or prompt needs %s exactly when input is set", InputPlaceholder)
 	}
 	return nil
 }

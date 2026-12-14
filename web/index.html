@@ -46,6 +46,8 @@
         <span><kbd>Esc</kbd> leave the input</span>
         <span><kbd>t</kbd> only this ticket</span>
         <span><kbd>.</kbd> actions menu</span>
+        <span><kbd>Alt</kbd>+letter the action with that letter on its button</span>
+        <span id="keys-shot" hidden><kbd>Alt</kbd>+<kbd>I</kbd> attach the newest screenshot</span>
         <span><kbd>/</kbd> filter the list</span>
       </div>
       <!-- Theme, alerts and sound are set once and left; they share one control so the bar has a single
@@ -93,29 +95,39 @@
       <button type="button" role="tab" id="ns-multi" aria-selected="false">Multi</button>
     </div>
     <p class="hint" id="ns-hint">Starts Claude Code in its own tmux session, in auto mode. It shows up here and alerts you when it needs you.</p>
-    <div class="field">
-      <span class="lbl" id="ns-repos-label">Repository <span id="ns-picked"></span></span>
-      <div class="picker">
-        <input type="search" id="ns-repo-q" placeholder="Filter repositories" aria-label="Filter repositories" autocomplete="off">
-        <div class="chips" id="ns-chips" aria-label="Picked repositories"></div>
-        <div class="repo-scroll" id="ns-repos" role="group" aria-labelledby="ns-repos-label"></div>
+    <div class="field ns-presets" id="ns-presets" hidden><span class="lbl" id="ns-presets-label">Start from</span><div class="preset-row" id="ns-preset-list" role="group" aria-labelledby="ns-presets-label"></div></div>
+    <div class="ns-cols">
+      <div class="ns-col ns-repo">
+        <div class="field">
+          <span class="lbl" id="ns-repos-label">Repository <span id="ns-picked"></span></span>
+          <div class="picker">
+            <input type="search" id="ns-repo-q" placeholder="Filter repositories" aria-label="Filter repositories" autocomplete="off">
+            <div class="chips" id="ns-chips" aria-label="Picked repositories"></div>
+            <div class="repo-scroll" id="ns-repos" role="group" aria-labelledby="ns-repos-label"></div>
+          </div>
+        </div>
+      </div>
+      <div class="ns-col">
+        <label class="check"><input type="checkbox" id="ns-worktree"> <span><span id="ns-worktree-label">Start in a new git worktree</span><small class="why" id="ns-worktree-why" hidden>Off while sessions share a folder: they would all need the same branch.</small></span></label>
+        <div class="field" id="ns-branch-field" hidden>
+          <label for="ns-branch">Branch</label>
+          <input id="ns-branch" placeholder="e.g. PROJ-12-part-2">
+          <p class="hint">An existing branch is checked out as it is; a new one starts from the default branch. The worktree goes next to the repositories, in a folder ending in -worktrees, and stays after the session closes.</p>
+        </div>
+        <div class="field"><label for="ns-ticket">Ticket</label><input id="ns-ticket" placeholder="Empty: taken from the branch name"></div>
+        <div class="field" id="ns-input-field" hidden><label for="ns-input" id="ns-input-label"></label><input id="ns-input"></div>
+        <div class="field"><label for="ns-title">Title</label><input id="ns-title" placeholder="Optional"></div>
+        <div class="ns-pair">
+          <div class="field"><label for="ns-model">Model</label><select id="ns-model" class="tiers"><option value="">Default</option><option value="fable" data-tier="1">Fable</option><option value="opus" data-tier="3">Opus</option><option value="sonnet" data-tier="5">Sonnet</option></select></div>
+          <div class="field"><label for="ns-effort">Effort</label><select id="ns-effort" class="tiers"><option value="">Default</option><option value="max" data-tier="1">Max</option><option value="xhigh" data-tier="2">Extra high</option><option value="high" data-tier="3">High</option><option value="medium" data-tier="4">Medium</option><option value="low" data-tier="5">Low</option></select></div>
+        </div>
+        <div class="box" id="ns-group-opts" hidden>
+          <label class="check"><input type="checkbox" id="ns-coordinator" checked><span>Add a coordinator<small>One more session, in the folder that holds the repositories. It gets the first message, hands out the work and collects the reports.</small><small class="why" id="ns-coordinator-why" hidden>Needed while a repository has more than one session: it splits the work between them.</small></span></label>
+          <label class="check"><input type="checkbox" id="ns-share" checked><span>Let the sessions read each other's folders</span></label>
+        </div>
+        <div class="field"><label for="ns-prompt" id="ns-prompt-label">First message</label><textarea id="ns-prompt" rows="3" placeholder="Optional, e.g. Fix the flaky login test"></textarea></div>
       </div>
     </div>
-    <label class="check"><input type="checkbox" id="ns-worktree"> <span><span id="ns-worktree-label">Start in a new git worktree</span><small class="why" id="ns-worktree-why" hidden>Off while sessions share a folder: they would all need the same branch.</small></span></label>
-    <div class="field" id="ns-branch-field" hidden>
-      <label for="ns-branch">Branch</label>
-      <input id="ns-branch" placeholder="e.g. PROJ-12-part-2">
-      <p class="hint">An existing branch is checked out as it is; a new one starts from the default branch. The worktree goes next to the repositories, in a folder ending in -worktrees, and stays after the session closes.</p>
-    </div>
-    <div class="field"><label for="ns-ticket">Ticket</label><input id="ns-ticket" placeholder="Empty: taken from the branch name"></div>
-    <div class="field"><label for="ns-title">Title</label><input id="ns-title" placeholder="Optional"></div>
-    <div class="field"><label for="ns-model">Model</label><select id="ns-model" class="tiers"><option value="">Default</option><option value="fable" data-tier="1">Fable</option><option value="opus" data-tier="3">Opus</option><option value="sonnet" data-tier="5">Sonnet</option></select></div>
-    <div class="field"><label for="ns-effort">Effort</label><select id="ns-effort" class="tiers"><option value="">Default</option><option value="max" data-tier="1">Max</option><option value="xhigh" data-tier="2">Extra high</option><option value="high" data-tier="3">High</option><option value="medium" data-tier="4">Medium</option><option value="low" data-tier="5">Low</option></select></div>
-    <div class="box" id="ns-group-opts" hidden>
-      <label class="check"><input type="checkbox" id="ns-coordinator" checked><span>Add a coordinator<small>One more session, in the folder that holds the repositories. It gets the first message, hands out the work and collects the reports.</small><small class="why" id="ns-coordinator-why" hidden>Needed while a repository has more than one session: it splits the work between them.</small></span></label>
-      <label class="check"><input type="checkbox" id="ns-share" checked><span>Let the sessions read each other's folders</span></label>
-    </div>
-    <div class="field"><label for="ns-prompt" id="ns-prompt-label">First message</label><textarea id="ns-prompt" rows="3" placeholder="Optional, e.g. Fix the flaky login test"></textarea></div>
     <p class="form-error" id="ns-error" hidden></p>
     <div class="modal-actions">
       <button type="button" class="btn" id="ns-cancel">Cancel</button>

@@ -17,9 +17,11 @@ type View struct {
 	Questions      []Question  `json:"questions,omitempty"`
 	Permission     *Permission `json:"permission,omitempty"`
 	LastMessage    string      `json:"lastMessage,omitempty"`
-	Failed         bool        `json:"failed,omitempty"`
-	FromScreen     bool        `json:"fromScreen,omitempty"`
-	Stalled        bool        `json:"stalled,omitempty"`
+	// Points are the numbered questions of a finished turn's last message, to answer one by one.
+	Points     []Point `json:"points,omitempty"`
+	Failed     bool    `json:"failed,omitempty"`
+	FromScreen bool    `json:"fromScreen,omitempty"`
+	Stalled    bool    `json:"stalled,omitempty"`
 }
 
 func (s Session) View() View {
@@ -34,10 +36,19 @@ func (s Session) View() View {
 		Questions:      s.Questions,
 		Permission:     s.Permission,
 		LastMessage:    s.LastMessage,
+		Points:         s.points(),
 		Failed:         s.Failed,
 		FromScreen:     s.FromScreen,
 		Stalled:        s.Stalled,
 	}
+}
+
+// points: only a finished turn waits on answers; a working session's last message is already behind it.
+func (s Session) points() []Point {
+	if s.Kind != KindDone {
+		return nil
+	}
+	return Points(s.LastMessage)
 }
 
 // CanAnswer reports whether the app may answer this state with keystrokes. A question with several parts or with

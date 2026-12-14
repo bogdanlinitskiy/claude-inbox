@@ -32,7 +32,7 @@ state with one pure function, tested against a recorded run (`testdata/spike-hoo
 | `sessions/<id>.json` | serve, hook | Metadata: id, ticket, title, repo, dir, tmux name, created at; for discovered sessions also pid, tmux socket and pane. |
 | `events/<id>.jsonl` | hook and serve | One JSON object per line: `{ts, source: "hook", payload}` or `{ts, source: "app", event}`. |
 | `hook-settings.json` | serve, at start-up | The settings passed with `--settings`; points every hook at the absolute path of the binary. |
-| `archive/` | serve | Metadata and events of ended sessions: History reads their titles by `claudeId`, the rest is for debugging; `serve` deletes files older than 30 days when it starts. |
+| `archive/` | serve | Metadata and events of ended sessions: History reads their titles by `claudeId`, the rest is for debugging; `serve` deletes files older than 30 days when it starts. A session archived twice (Close archives what the poll archived while Close waited for `SessionEnd`) gets its later events added to the archived file, never in its place. |
 | `groups/<group id>.jsonl` | serve | The messages the sessions of a group sent each other: `{sentAt, from, to, text}` per line. |
 | `serve.url` | serve | The login link of the running app; `claude-inbox send` reads it to reach the app. |
 
@@ -113,7 +113,7 @@ Session state: `kind` (Trust, Idle, Working, Question, Permission, Done, Ended, 
 | `PermissionRequest`, `tool_name` = `AskUserQuestion` | Question; questions with options and `multiSelect` |
 | `PermissionRequest`, any other tool | Permission; tool, command, description |
 | `PermissionRequest` whose `tool_input` does not parse | Unknown |
-| `Stop` | Done; text = `last_assistant_message` |
+| `Stop` | Done; text = `last_assistant_message`, and `points`: the numbered questions of its last numbered list that has two or more, `[{n, text}]`, which the page answers one by one |
 | `StopFailure` | Done, marked as an error |
 | `SessionEnd` with `reason` `clear` or `resume` | unchanged: the next conversation starts in the same process |
 | `SessionEnd`, app `pane_gone`, `process_gone`, `closed` | Ended |
@@ -176,12 +176,15 @@ Errors are `{message, code}`.
 | `POST /api/session/{id}/push` | `git push --set-upstream origin HEAD`; answers `{output}`. 409 on the default branch or a detached HEAD. |
 | `POST /api/session/{id}/pr` | Pushes, then `gh pr view <branch>`, else `gh pr create --draft --fill --head <branch>`; answers `{url}`. 404 without `gh` on PATH. |
 | `POST /api/session/{id}/open-ide` | Runs the `--ide` command on the session's folder (detached); 404 without one. |
+| `GET /api/session/{id}/pulls` | The pull requests whose text names the session's ticket, `[{ref, title, state, updatedAt}]` with `ref` as `owner/repo#number`, latest first; `[]` without a ticket. 404 without `gh` on PATH, 409 when `gh` fails. |
+| `GET /api/screenshots/latest` | The newest image (png, jpg, jpeg, webp) of the `screenshots` folder: `{name, path, takenAt}`. 404 without a folder or an image. |
+| `GET /api/screenshots/{name}` | That image, for the thumbnail: only a plain image name, a regular file of the folder. |
 | `GET /api/session/{id}/terminal` | WebSocket: the live terminal. |
 | `GET /api/conversations` | History: past conversations from the transcripts that no listed session holds, latest first. |
 | `GET /api/conversation/{id}/preview` | The first prompt, the last three prompts and Claude's last reply. |
 | `POST /api/conversation/{id}/resume` | `claude --resume <id>` in its folder as a new app session, with no prompt. `{id}` is the conversation's Claude id, or the id of the app session that last held it, listed or archived (404 when neither is known). An optional body `{model, effort, title}` starts it with `--model` and `--effort` (the values `POST /api/sessions` takes) and names it. 409 while it runs in a listed session or when its folder is gone. |
 | `GET /api/repos` | The folders a session can start in, in the start form's order, each with the `group` heading it is listed under: the repositories Claude ran in before (latest first), the workspaces, then the other repositories under the roots; or, with `repo_groups` configured, the groups' repositories and workspaces in config order, then the workspaces no group lists. |
-| `GET /api/config` | `{ide, pr, stripPrefix, embedOrigin, primaryActions, secondaryActions}`: which optional buttons the page shows (`pr`: `gh` is on PATH), the prefix it leaves out of repository names, the origin that may frame it, and the actions as `{label, kind, text, input, confirm}` (`kind` is `send` or `run`, `text` the prompt or command). |
+| `GET /api/config` | `{ide, pr, stripPrefix, embedOrigin, primaryActions, secondaryActions, presets, screenshots}`: which optional buttons the page shows (`pr`: `gh` is on PATH; `screenshots`: a folder is set), the prefix it leaves out of repository names, the origin that may frame it, the actions as `{label, kind, text, input, confirm, key, suggest}` (`kind` is `send` or `run`, `text` the prompt or command), and the start form's presets as configured. |
 | `GET /api/stream` | SSE: one message per state change, flagged `live`. |
 
 Auth: `serve` makes a random 32-byte token per run and prints the login URL. Every `/api/` request needs the cookie

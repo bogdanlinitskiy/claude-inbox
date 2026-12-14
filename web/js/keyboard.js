@@ -1,5 +1,15 @@
 'use strict';
 
+// Alt+letter acts from anywhere, the reply box and the terminal included, so it listens in the capture phase and
+// stops the key before the terminal sends it to Claude. By code, not key, so it works on other keyboard layouts.
+document.addEventListener('keydown', e => {
+  if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || overlay.open || commitDialog.open || !/^Key[A-Z]$/.test(e.code)) return;
+  const key = e.code.slice(3).toLowerCase();
+  if (!(key === SCREENSHOT_KEY ? attachShot() : actByKey(key))) return;
+  e.preventDefault();
+  e.stopPropagation();
+}, true);
+
 document.addEventListener('keydown', e => {
   if (overlay.open || commitDialog.open) return;  // a dialog handles its own Esc.
   const tag = e.target.tagName;
