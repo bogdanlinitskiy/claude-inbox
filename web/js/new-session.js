@@ -9,6 +9,11 @@ const maxPerRepo = 9; // internal/session/group.go caps it the same
 // Single's repository, a radio in the same in-page list: a native <select> opens an OS popup that can land
 // under the cursor while it animates in, and the mouse-up then picks whatever row is there.
 let chosen = '';
+// The preset the form was last filled from (an index of pageConfig.presets), and what it wrote: typing the ticket
+// refills only the fields that still hold the preset's text, never one you changed.
+let preset = null;
+let presetWrote = { title: '', prompt: '' };
+const PRESET_HOLES = /\{(ticket|input)\}/;
 
 async function openModal() {
   // A native <dialog>: the browser owns the backdrop, the focus trap, Esc, and the inertness of the page
@@ -120,6 +125,58 @@ function showFormError(text) {
   el.hidden = false;
 }
 
+function renderPresets() {
+  const list = pageConfig.presets;
+  $('#ns-presets').hidden = !list.length;
+  $('#ns-preset-list').innerHTML = list.map((p, i) => `<button type="button" class="preset" data-preset="${i}" aria-pressed="${preset === i}" title="${esc(p.prompt || p.title)}">${esc(p.label)}</button>`).join('');
+}
+
+// fillPreset writes the preset's title and first message with the Ticket field and its own field in place; a hole
+// stays visible, e.g. {ticket}, until that field is filled. With force, it overwrites what you typed too.
+function fillPreset(force) {
+  const p = pageConfig.presets[preset];
+  if (!p) return;
+  const ticket = $('#ns-ticket').value.trim(), input = $('#ns-input').value.trim();
+  const fill = text => text.replaceAll('{ticket}', ticket || '{ticket}').replaceAll('{input}', input || '{input}');
+  for (const field of ['title', 'prompt']) {
+    const el = $(`#ns-${field}`);
+    if (!force && el.value !== presetWrote[field]) continue;
+    el.value = fill(p[field] || '');
+    presetWrote[field] = el.value;
+  }
+}
+
+function pickPreset(i) {
+  const p = pageConfig.presets[i];
+  preset = i;
+  $('#ns-input-field').hidden = !p.input;
+  $('#ns-input-label').textContent = p.input || '';
+  fillPreset(true);
+  const repo = !multi && p.repo && repoList?.find(r => r.name === p.repo);
+  if (repo) {
+    chosen = repo.dir;
+    renderPicker();
+  }
+  renderPresets();
+  const needsTicket = `${p.title || ''}${p.prompt || ''}`.includes('{ticket}') && !$('#ns-ticket').value.trim();
+  (p.input ? $('#ns-input') : needsTicket ? $('#ns-ticket') : $('#ns-submit')).focus();
+}
+
+function resetPreset() {
+  preset = null;
+  presetWrote = { title: '', prompt: '' };
+  $('#ns-input-field').hidden = true;
+  $('#ns-input').value = '';
+  renderPresets();
+}
+
+$('#ns-preset-list').addEventListener('click', e => {
+  const b = e.target.closest('[data-preset]');
+  if (b) pickPreset(Number(b.dataset.preset));
+});
+$('#ns-ticket').addEventListener('input', () => fillPreset(false));
+$('#ns-input').addEventListener('input', () => fillPreset(false));
+
 $('#new-session').addEventListener('click', openModal);
 $('#ns-single').addEventListener('click', () => { setMode(false); $('#ns-repo-q').focus(); });
 $('#ns-multi').addEventListener('click', () => { setMode(true); $('#ns-repo-q').focus(); });
@@ -181,6 +238,8 @@ $('#new-form').addEventListener('submit', async e => {
     branch: $('#ns-branch').value.trim(),
   };
   try {
+    const hole = preset !== null && `${common.title}\n${common.prompt}`.match(PRESET_HOLES);
+    if (hole) throw new Error(hole[1] === 'ticket' ? 'Fill in the Ticket field: the title or first message needs it.' : `Fill in ${$('#ns-input-label').textContent || 'the preset’s field'}: the title or first message needs it.`);
     let started;
     if (multi) {
       if (!picked.size) throw new Error('Pick at least one repository.');
@@ -193,6 +252,7 @@ $('#new-form').addEventListener('submit', async e => {
     }
     closeModal();
     $('#new-form').reset();
+    resetPreset();
     picked.clear();
     chosen = '';
     setMode(multi);

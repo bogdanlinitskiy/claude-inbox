@@ -15,6 +15,11 @@ const SECONDARY = 'secondary';
 // The answer found nothing to answer on the screen (internal/server, codeNothingOnScreen).
 const NOTHING_ON_SCREEN = 'NOTHING_ON_SCREEN';
 const MAX_TOASTS = 3;
+// Alt+this attaches the newest screenshot; no action may take it (internal/action, ScreenshotKey).
+const SCREENSHOT_KEY = 'i';
+// An action's input offers the session ticket's pull requests (internal/action, SuggestPullRequests).
+const SUGGEST_PULLS = 'pull_requests';
+const POINT_ANSWERS = ['yes', 'no', 'later'];
 const TITLE = 'Session Inbox';
 
 const KIND = {
@@ -88,7 +93,12 @@ const openDiffFiles = new Set();
 let shownDiff = null;
 // GET /api/config: which optional buttons have something behind them (hidden until it says so), the prefix left
 // out of repository names, and the origin that may frame the page.
-let pageConfig = { ide: false, stripPrefix: '', embedOrigin: '', primaryActions: [], secondaryActions: [] };
+let pageConfig = { ide: false, stripPrefix: '', embedOrigin: '', primaryActions: [], secondaryActions: [], presets: [], screenshots: false };
+// Answers to a finished turn's numbered questions, by `${session id}:${seq}`, so a new turn starts empty: a Map of
+// the point's number to {v: one of POINT_ANSWERS or '', note}.
+const pointAnswers = new Map();
+// The screenshot attached to a session's next message, by session id: {name, path, takenAt}.
+const shots = new Map();
 // The action waiting for its second click, and the actions on their way, by actionKey.
 let armedAction = null;
 const runningActions = new Set();

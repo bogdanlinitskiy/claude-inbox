@@ -88,6 +88,45 @@ func TestLoadConfigRefusesBadActions(t *testing.T) {
 	}
 }
 
+func TestLoadConfigReadsPresetsAndScreenshots(t *testing.T) {
+	path := writeConfig(t, `{"presets": [{"label": "Review", "title": "{ticket}: review", "prompt": "/review {ticket}", "repo": "app"}],
+		"screenshots": "~/Pictures"}`)
+
+	c, err := loadConfig(path, testHome)
+
+	require.NoError(t, err)
+	assert.Equal(t, []action.Preset{{Label: "Review", Title: "{ticket}: review", Prompt: "/review {ticket}", Repo: "app"}}, c.Presets)
+	assert.Equal(t, filepath.Join(testHome, "Pictures"), c.Screenshots)
+}
+
+func TestLoadConfigRefusesBadPresets(t *testing.T) {
+	_, err := loadConfig(writeConfig(t, `{"presets": [{"label": "Empty"}]}`), testHome)
+
+	require.Error(t, err)
+}
+
+func TestLoadConfigKeys(t *testing.T) {
+	same := `{"label": "Next", "send": "What next?", "key": "n"}`
+	for _, tc := range []struct {
+		name    string
+		body    string
+		wantErr bool
+	}{
+		{name: "one action in both lists", body: `{"primary_actions": [` + same + `], "secondary_actions": [` + same + `]}`},
+		{name: "two actions on one key", body: `{"primary_actions": [` + same + `, {"label": "No", "send": "No", "key": "n"}]}`, wantErr: true},
+		{name: "across the lists", body: `{"primary_actions": [` + same + `], "secondary_actions": [{"label": "No", "send": "No", "key": "n"}]}`, wantErr: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := loadConfig(writeConfig(t, tc.body), testHome)
+			if tc.wantErr {
+				assert.Error(t, err)
+			} else {
+				assert.NoError(t, err)
+			}
+		})
+	}
+}
+
 func TestLoadConfigRefusesUnknownFields(t *testing.T) {
 	_, err := loadConfig(writeConfig(t, `{"root": ["~/work"]}`), testHome)
 

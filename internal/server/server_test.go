@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -17,6 +18,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/bogdanlinitskiy/claude-inbox/internal/action"
 	"github.com/bogdanlinitskiy/claude-inbox/internal/answer"
 	"github.com/bogdanlinitskiy/claude-inbox/internal/gitdiff"
 	"github.com/bogdanlinitskiy/claude-inbox/internal/session"
@@ -199,6 +201,7 @@ type fixture struct {
 	commitMessage string
 	commitPaths   []string
 	gitErr        error
+	pullsTicket   string
 }
 
 const prURL = "https://github.com/acme/contact/pull/7"
@@ -226,6 +229,10 @@ func newFixture() *fixture {
 		OpenPR: func(_ context.Context, dir string) (string, error) {
 			f.gitDir = dir
 			return prURL, f.gitErr
+		},
+		Pulls: func(_ context.Context, dir, ticket string) ([]gitdiff.Pull, error) {
+			f.gitDir, f.pullsTicket = dir, ticket
+			return []gitdiff.Pull{{Ref: "acme/contact#7", Title: ticket + ": rate limit", State: "merged"}}, f.gitErr
 		},
 		Web:    fstest.MapFS{"index.html": {Data: []byte(pageText)}, "app.js": {Data: []byte("js")}},
 		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
@@ -679,8 +686,53 @@ func TestPageConfig(t *testing.T) {
 	withoutIDE := f.do(request(http.MethodGet, "/api/config", ""))
 
 	assert.Equal(t, http.StatusOK, withIDE.Code)
-	assert.JSONEq(t, `{"ide":true,"pr":true,"stripPrefix":"","embedOrigin":"","primaryActions":[],"secondaryActions":[]}`, withIDE.Body.String())
-	assert.JSONEq(t, `{"ide":false,"pr":false,"stripPrefix":"acme-","embedOrigin":"http://127.0.0.1:9000","primaryActions":[],"secondaryActions":[]}`, withoutIDE.Body.String())
+	assert.JSONEq(t, `{"ide":true,"pr":true,"stripPrefix":"","embedOrigin":"","primaryActions":[],"secondaryActions":[],"presets":[],"screenshots":false}`, withIDE.Body.String())
+	assert.JSONEq(t, `{"ide":false,"pr":false,"stripPrefix":"acme-","embedOrigin":"http://127.0.0.1:9000","primaryActions":[],"secondaryActions":[],"presets":[],"screenshots":false}`, withoutIDE.Body.String())
+}
+
+func TestPageConfigPresetsKeysAndScreenshots(t *testing.T) {
+	f := newFixture()
+	f.srv.cfg.PrimaryActions = []action.Action{{Label: "Merged", Send: "{input} is merged", Input: "Pull request", Key: "m", Suggest: action.SuggestPullRequests}}
+	f.srv.cfg.Presets = []action.Preset{{Label: "Review", Title: "{ticket}: review", Prompt: "/review {ticket}", Repo: "contact"}}
+	f.srv.cfg.Screenshots = "/home/user/Pictures"
+
+	w := f.do(request(http.MethodGet, "/api/config", ""))
+
+	assert.JSONEq(t, `{"ide":true,"pr":true,"stripPrefix":"","embedOrigin":"","secondaryActions":[],"screenshots":true,
+		"primaryActions":[{"label":"Merged","kind":"send","text":"{input} is merged","input":"Pull request","key":"m","suggest":"pull_requests"}],
+		"presets":[{"label":"Review","title":"{ticket}: review","prompt":"/review {ticket}","repo":"contact"}]}`, w.Body.String())
+}
+
+func TestPulls(t *testing.T) {
+	f := newFixture()
+
+	w := f.do(request(http.MethodGet, "/api/session/"+sessionID+"/pulls", ""))
+
+	info, err := f.sessions.Get(sessionID)
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Equal(t, info.Dir, f.gitDir)
+	assert.Equal(t, info.Ticket, f.pullsTicket)
+	assert.JSONEq(t, `[{"ref":"acme/contact#7","title":"`+info.Ticket+`: rate limit","state":"merged","updatedAt":""}]`, w.Body.String())
+}
+
+func TestPullsWithoutGh(t *testing.T) {
+	f := newFixture()
+	f.srv.cfg.Pulls = nil
+
+	w := f.do(request(http.MethodGet, "/api/session/"+sessionID+"/pulls", ""))
+
+	assert.Equal(t, http.StatusNotFound, w.Code)
+}
+
+func TestPullsWhenGhFails(t *testing.T) {
+	f := newFixture()
+	f.gitErr = errors.New("gh: not logged in")
+
+	w := f.do(request(http.MethodGet, "/api/session/"+sessionID+"/pulls", ""))
+
+	assert.Equal(t, http.StatusConflict, w.Code)
+	assert.Equal(t, codeConflict, errorCode(t, w))
 }
 
 func TestDiffOutsideARepository(t *testing.T) {

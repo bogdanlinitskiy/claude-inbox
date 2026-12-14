@@ -1,16 +1,31 @@
 'use strict';
 
 function render() {
+  syncOpenSession();
   renderCounts();
   renderList();
   renderDetail();
+}
+
+// The open session's name (what the list shows) goes into the page title and to the embedding page, whose window
+// title the activity recorder logs with every click and typed message.
+let openName = null;
+let postedSession = '';
+function syncOpenSession() {
+  const s = sessions.get(selectedId) ?? past.get(selectedId);
+  openName = s ? s.title || short(s.repo || '') || 'unknown folder' : null;
+  const key = JSON.stringify([s?.id ?? null, openName]);
+  if (!inFrame || key === postedSession) return;
+  postedSession = key;
+  window.parent.postMessage({ type: 'inbox:session', id: s?.id ?? null, title: openName }, pageConfig.embedOrigin || '*');
 }
 
 function renderCounts() {
   const c = { all: sessions.size, needs: 0, working: 0, done: 0, history: past.size };
   for (const s of sessions.values()) c[group(s)] += 1;
   for (const k of Object.keys(c)) $(`#c-${k}`).textContent = c[k];
-  document.title = c.needs ? `(${c.needs}) ${TITLE}` : TITLE;
+  const title = openName ? `${openName} · ${TITLE}` : TITLE;
+  document.title = c.needs ? `(${c.needs}) ${title}` : title;
   announceNeeds(c.needs);
   renderSearch();
   // .has colours a filter's count in its own state colour, so the top bar reports the board: a grey row of

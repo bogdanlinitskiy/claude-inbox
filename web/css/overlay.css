@@ -67,6 +67,36 @@
     }
     & :is(input, select) { height: 34px; padding-block: 0; }
     & textarea { field-sizing: content; min-height: 56px; max-height: 40vh; resize: none; }
+
+    /* A select draws its own chevron, in the theme's colour, instead of the system arrow. Where the browser has
+       the customizable select, its list is drawn in the app's style too. */
+    & select {
+      appearance: none; padding-right: 32px; cursor: pointer;
+      background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+      background-position: calc(100% - 17px) 52%, calc(100% - 12px) 52%;
+      background-size: 5px 5px; background-repeat: no-repeat;
+    }
+    @supports (appearance: base-select) {
+      & select, & select::picker(select) { appearance: base-select; }
+      & select { display: flex; align-items: center; background-image: none; padding-right: 10px; }
+      & select::picker-icon {
+        content: ""; width: 7px; height: 7px; margin-left: auto; translate: 0 -2px;
+        border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); rotate: 45deg;
+        transition: rotate 140ms ease, translate 140ms ease;
+      }
+      & select:open::picker-icon { rotate: 225deg; translate: 0 2px; }
+      & select::picker(select) {
+        margin-top: 4px; padding: 4px; border: 0; border-radius: var(--r-panel);
+        background: var(--surface-1); color: var(--fg);
+        box-shadow: var(--pop-shadow), inset 0 0 0 1px var(--line-2);
+      }
+      & option {
+        padding: 7px 10px; border-radius: var(--r-control); font: 600 var(--t-sm) var(--font-ui);
+        &:hover, &:focus-visible { background: var(--surface-3); outline: 0; }
+        &:checked { background: color-mix(in oklab, var(--accent) 14%, transparent); }
+        &::checkmark { display: none; }
+      }
+    }
     & :is(input, select, textarea):focus {
       outline: 0; border-color: var(--accent);
       box-shadow: var(--lift-1), 0 0 0 3px color-mix(in oklab, var(--accent) 22%, transparent);
@@ -100,6 +130,36 @@
   }
 
   .modal-actions { display: flex; justify-content: flex-end; gap: var(--s2); }
+
+  /* The start form is wide, its repository list one column and the fields the other, so the whole form fits a
+     laptop screen. Start stays on screen while the form scrolls: the actions stick to the dialog's bottom edge. */
+  #overlay { width: min(960px, calc(100% - 32px)); margin-top: 3vh; max-height: 94vh; }
+  /* The first message is often a paragraph: room for several lines from the start. */
+  #ns-prompt { min-height: 7.5lh; }
+  #overlay .modal-actions {
+    position: sticky; bottom: -18px; z-index: 1;
+    margin: 0 -18px -18px; padding: 12px 18px;
+    background: var(--surface-1); border-top: 1px solid var(--line);
+  }
+  .ns-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s3) 18px; align-items: stretch; }
+  .ns-col { display: grid; gap: var(--s3); align-content: start; min-width: 0; }
+  /* The list runs down the whole column, so a long list costs no height of its own. */
+  .ns-repo {
+    align-content: stretch;
+    & .field { grid-template-rows: auto minmax(0, 1fr); }
+    & .picker { display: flex; flex-direction: column; min-height: 220px; }
+    & .repo-scroll { flex: 1 1 0; max-height: none; min-height: 0; }
+  }
+  .ns-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s2); }
+
+  .preset-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .preset {
+    height: 28px; padding: 0 11px; border-radius: var(--r-control);
+    border: 1px solid var(--line-2); background: var(--surface-2); color: var(--fg);
+    font: 600 var(--t-sm) var(--font-ui);
+    &:hover { border-color: var(--accent); }
+    &[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in oklab, var(--accent) 16%, transparent); }
+  }
 
   /* The commit dialog's file list: every path on its own line, scrolling past a screenful. */
   .commit-files { max-height: 30vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }

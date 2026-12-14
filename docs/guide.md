@@ -62,6 +62,14 @@ An option, a permission, and an answer in your own words:
 
 ![Answering a question in your own words](media/answer-text.gif)
 
+When a finished turn ends with two or more numbered questions, the reply box shows them one per row: Yes, No or
+Later, and a note. **Send answers** types them as one message, one line a point (`1 = yes`, `2 = no: keep it`); a
+point you leave blank is left out.
+
+With `screenshots` set ([configuration.md](configuration.md)), **Screenshot** (<kbd>Alt</kbd>+<kbd>I</kbd>)
+attaches the newest image of that folder to your next message; the message carries its path, so the session opens
+the file itself.
+
 Your own buttons sit above the reply box and in the Actions menu, see [actions.md](actions.md).
 
 Answers are typed into the session's tmux pane, so Claude sees exactly what it would see from the keyboard.
@@ -109,6 +117,10 @@ session closes. **Model** starts it on Fable, Opus or Sonnet (`claude --model`) 
 session in it.
 
 ![Starting a session from New session; its row appears and turns Working](media/start.gif)
+
+With `presets` configured, **Start from** fills the form in for a kind of session; see
+[configuration.md](configuration.md#presets). On a small screen the form takes the whole screen, and **Start
+session** stays at its bottom edge.
 
 Claude starts in auto mode, in its own tmux session. The repositories Claude ran in before are offered with no
 setup at all; to list your own instead, see [repositories.md](repositories.md).
@@ -179,6 +191,8 @@ A screen reader hears how many sessions need you each time that number changes.
 | <kbd>Esc</kbd> | Leave the reply box |
 | <kbd>t</kbd> | Only this ticket, and back |
 | <kbd>.</kbd> | The Actions menu |
+| <kbd>Alt</kbd>+letter | The action with that `key` ([actions.md](actions.md#a-key-for-an-action)), also while typing |
+| <kbd>Alt</kbd>+<kbd>I</kbd> | Attach the newest screenshot |
 | <kbd>/</kbd> | Filter the list; <kbd>Esc</kbd> clears it |
 
 ## Linking to a session

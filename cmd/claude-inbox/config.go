@@ -27,10 +27,14 @@ type fileConfig struct {
 	// PrimaryActions and SecondaryActions have no flag either: the bar over the reply box and the Actions menu.
 	PrimaryActions   []action.Action `json:"primary_actions"`
 	SecondaryActions []action.Action `json:"secondary_actions"`
-	IDE              string          `json:"ide"`
-	TicketPattern    string          `json:"ticket_pattern"`
-	StripPrefix      string          `json:"strip_prefix"`
-	EmbedOrigin      string          `json:"embed_origin"`
+	// Presets are the start form's kinds of session; file only, like the actions.
+	Presets []action.Preset `json:"presets"`
+	// Screenshots is the folder the reply box attaches the newest screenshot from; empty hides the button.
+	Screenshots   string `json:"screenshots"`
+	IDE           string `json:"ide"`
+	TicketPattern string `json:"ticket_pattern"`
+	StripPrefix   string `json:"strip_prefix"`
+	EmbedOrigin   string `json:"embed_origin"`
 }
 
 func configPath(getenv func(string) string, home string) string {
@@ -74,7 +78,34 @@ func loadConfig(path, home string) (fileConfig, error) {
 	if err := validateActions("secondary_actions", c.SecondaryActions); err != nil {
 		return c, fmt.Errorf("read config %s: %w", path, err)
 	}
+	if err := uniqueKeys(c.PrimaryActions, c.SecondaryActions); err != nil {
+		return c, fmt.Errorf("read config %s: %w", path, err)
+	}
+	for i, p := range c.Presets {
+		if err := p.Validate(); err != nil {
+			return c, fmt.Errorf("read config %s: presets[%d] %q: %w", path, i, p.Label, err)
+		}
+	}
+	c.Screenshots = expandHome(c.Screenshots, home)
 	return c, nil
+}
+
+// uniqueKeys refuses one Alt key on two actions: the page could not tell which one it means. One action in both
+// lists may keep its key in both.
+func uniqueKeys(lists ...[]action.Action) error {
+	owner := map[string]action.Action{}
+	for _, list := range lists {
+		for _, a := range list {
+			if a.Key == "" {
+				continue
+			}
+			if o, ok := owner[a.Key]; ok && o != a {
+				return fmt.Errorf("key %q is on both %q and %q", a.Key, o.Label, a.Label)
+			}
+			owner[a.Key] = a
+		}
+	}
+	return nil
 }
 
 func validateActions(key string, list []action.Action) error {

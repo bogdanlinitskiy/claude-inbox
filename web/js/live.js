@@ -79,6 +79,9 @@ async function loadPageConfig() {
   pageConfig = await api('GET', '/api/config');
   pageConfig.primaryActions ??= [];
   pageConfig.secondaryActions ??= [];
+  pageConfig.presets ??= [];
+  $('#keys-shot').hidden = !pageConfig.screenshots;
+  renderPresets();
   followEmbedder(pageConfig.embedOrigin);
   render();
 }

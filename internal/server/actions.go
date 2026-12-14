@@ -24,12 +24,14 @@ type pageAction struct {
 	Text    string `json:"text"`
 	Input   string `json:"input,omitempty"`
 	Confirm bool   `json:"confirm,omitempty"`
+	Key     string `json:"key,omitempty"`
+	Suggest string `json:"suggest,omitempty"`
 }
 
 func pageActions(list []action.Action) []pageAction {
 	out := make([]pageAction, 0, len(list))
 	for _, a := range list {
-		p := pageAction{Label: a.Label, Kind: kindSend, Text: a.Send, Input: a.Input, Confirm: a.Confirm}
+		p := pageAction{Label: a.Label, Kind: kindSend, Text: a.Send, Input: a.Input, Confirm: a.Confirm, Key: a.Key, Suggest: a.Suggest}
 		if a.Run != "" {
 			p.Kind, p.Text = kindRun, a.Run
 		}

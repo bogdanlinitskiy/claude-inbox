@@ -47,6 +47,26 @@ notice. Refused while the session is working, so it cannot race Claude's edits, 
 
 `confirm: true` asks for a second click first.
 
+`suggest: "pull_requests"` lists, under the field, the pull requests whose text names the session's ticket
+(`gh search prs`, kept to the owner of the session's GitHub repository when it has one); a click puts one in the
+field as `owner/repo#number`. It needs `gh` on PATH and an `input`.
+
+```json
+{"label": "Merged", "send": "{input} is merged: follow its CI and deploy", "input": "Pull request", "suggest": "pull_requests"}
+```
+
+## A key for an action
+
+`key`, one lowercase letter, acts with <kbd>Alt</kbd>+that letter from anywhere on the page, the reply box and
+the terminal included; the button shows it. An action with an input opens its field instead. Two actions cannot
+share a key (one action in both lists can keep its key in both), and <kbd>Alt</kbd>+<kbd>I</kbd> is taken by the
+screenshot button. Your browser may have its own uses for some <kbd>Alt</kbd> keys (Chrome on Linux opens its
+menu with <kbd>Alt</kbd>+<kbd>E</kbd> and <kbd>Alt</kbd>+<kbd>F</kbd>), so leave those free.
+
+```json
+{"label": "Next?", "send": "What is the next step?", "key": "n"}
+```
+
 A malformed entry stops `serve` with the name of the entry.
 
 ## A note on run

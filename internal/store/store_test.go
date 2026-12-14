@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -211,6 +212,30 @@ func TestArchive(t *testing.T) {
 	for _, name := range []string{testID + ".json", testID + ".jsonl"} {
 		assert.FileExists(t, filepath.Join(dir.Root(), archiveDir, name))
 	}
+}
+
+// Close archives a session whose end the poll may have archived already; the second archive must not replace
+// the first one's events with its own few.
+func TestArchiveTwiceKeepsEveryEvent(t *testing.T) {
+	dir := New(t.TempDir())
+	require.NoError(t, dir.Init())
+	require.NoError(t, dir.SaveMeta(Meta{ID: testID}))
+	first, second := "SessionEnd", "closed"
+	require.NoError(t, dir.AppendAppEvent(testID, first, time.Now()))
+	require.NoError(t, dir.Archive(testID))
+	require.NoError(t, dir.AppendAppEvent(testID, second, time.Now()))
+
+	require.NoError(t, dir.Archive(testID))
+
+	events, err := dir.EventsPath(testID)
+	require.NoError(t, err)
+	data, err := os.ReadFile(filepath.Join(dir.Root(), archiveDir, filepath.Base(events)))
+	require.NoError(t, err)
+	lines := strings.Split(strings.TrimSpace(string(data)), "\n")
+	require.Len(t, lines, 2)
+	assert.Contains(t, lines[0], first)
+	assert.Contains(t, lines[1], second)
+	assert.NoFileExists(t, events)
 }
 
 func TestArchivedMetas(t *testing.T) {
