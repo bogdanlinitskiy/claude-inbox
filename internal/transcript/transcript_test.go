@@ -122,6 +122,24 @@ func TestListFindsTheTitleAtTheEndOfALongTranscript(t *testing.T) {
 	assert.Equal(t, dir, list[0].Dir)
 }
 
+func TestListKeepsAConversationWhoseRepliesAreOnlyInTheMiddle(t *testing.T) {
+	root := t.TempDir()
+	filler := jsonLine(t, map[string]any{"type": "attachment", "attachment": strings.Repeat("x", 1000)})
+	reply := jsonLine(t, map[string]any{"type": "assistant", "message": map[string]any{"content": "done"}})
+	writeRaw(t, root, projectID, idOld, time.Now(),
+		userLine(t, "go", false),
+		strings.Repeat(filler, headBytes/len(filler)+1),
+		reply,
+		strings.Repeat(filler, tailBytes/len(filler)+1),
+	)
+
+	list, err := List(root)
+
+	require.NoError(t, err)
+	require.Len(t, list, 1)
+	assert.Equal(t, idOld, list[0].ID)
+}
+
 func TestListSkipsWhatIsNoConversation(t *testing.T) {
 	root := t.TempDir()
 	writeRaw(t, root, projectID, idEmpty, time.Now(), jsonLine(t, map[string]any{"type": "file-history-snapshot"}))

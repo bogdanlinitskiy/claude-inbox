@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"iter"
 	"os"
 	"path/filepath"
@@ -26,6 +27,7 @@ const (
 	// of transcripts, some of them tens of MB, fast.
 	headBytes      = 64 << 10
 	tailBytes      = 256 << 10
+	scanChunk      = 1 << 20
 	maxPromptRunes = 200
 	// A preview reads further back from the end: the last prompts can sit behind long tool output.
 	previewTailBytes = 4 << 20
@@ -201,8 +203,14 @@ func read(path string) (Conversation, bool, error) {
 			break
 		}
 	}
-	if c.Dir == "" || !bytes.Contains(head, []byte(assistantMarker)) && !bytes.Contains(tail, []byte(assistantMarker)) {
+	if c.Dir == "" {
 		return Conversation{}, false, nil
+	}
+	if !bytes.Contains(head, []byte(assistantMarker)) && !bytes.Contains(tail, []byte(assistantMarker)) {
+		replied, err := contains(path, []byte(assistantMarker))
+		if err != nil || !replied {
+			return Conversation{}, false, err
+		}
 	}
 	var aiTitle, customTitle string
 	for _, raw := range bytes.Split(tail, []byte("\n")) {
@@ -244,6 +252,34 @@ func window(path string, tailN int64) (head, tail []byte, modTime time.Time, err
 		return nil, nil, time.Time{}, err
 	}
 	return head, tail, info.ModTime(), nil
+}
+
+// contains reports whether marker occurs anywhere in the file at path. A resumed conversation can end with
+// attachments longer than the tail window, its replies all further back, so a missing reply in both windows is
+// looked for in the whole file.
+func contains(path string, marker []byte) (bool, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return false, fmt.Errorf("open transcript: %w", err)
+	}
+	defer func() { _ = f.Close() }()
+	buf := make([]byte, scanChunk+len(marker))
+	kept := 0
+	for {
+		n, err := f.Read(buf[kept:])
+		window := buf[:kept+n]
+		if bytes.Contains(window, marker) {
+			return true, nil
+		}
+		if errors.Is(err, io.EOF) {
+			return false, nil
+		}
+		if err != nil {
+			return false, fmt.Errorf("read transcript: %w", err)
+		}
+		// The end of this chunk is kept, so a marker split across two reads is still found.
+		kept = copy(buf, window[max(0, len(window)-len(marker)+1):])
+	}
 }
 
 func readAt(f *os.File, offset, n int64) ([]byte, error) {
