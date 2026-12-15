@@ -25,7 +25,7 @@ const syncSolo = () => document.documentElement.classList.toggle('solo', soloLin
 function followLink() {
   const id = linkedSession();
   if (!id || id === selectedId) return;
-  linkedId = sessions.has(id) ? null : id;
+  linkedId = sessions.has(id) || past.has(id) ? null : id;
   if (!linkedId) select(id);
 }
 

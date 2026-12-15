@@ -29,6 +29,12 @@ async function loadPast() {
     past.clear();
     for (const c of list) past.set(c.id, c);
     pastLoaded = true;
+    // A link to a conversation that only History holds is followed once History has loaded.
+    if (linkedId && past.has(linkedId)) {
+      const id = linkedId;
+      linkedId = null;
+      select(id);
+    }
   } catch (err) {
     toast('Could not load History', errorText(err));
   }
@@ -43,9 +49,12 @@ function pastList() {
   });
 }
 
+// pastTitle is the name the conversation last had as a card here, which a title Claude Code saved earlier would hide.
+const pastTitle = c => c.name || c.title;
+
 // A past conversation reads like an ended session's row.
 function pastRowHtml(c) {
-  const text = [c.ticket || 'No ticket', c.title].filter(Boolean).join(' · ');
+  const text = [c.ticket || 'No ticket', pastTitle(c)].filter(Boolean).join(' · ');
   return `<button type="button" class="row r-ended" data-id="${esc(c.id)}" aria-current="${c.id === selectedId}">
     <span class="row-top"><span class="repo">${esc(short(c.repo) || 'unknown folder')}</span><span class="state ${KIND.ended.cls}">${KIND.ended.label}</span><span class="age">${since(c.updatedAt)}</span></span>
     <span class="row-text">${esc(text)}</span>
@@ -89,7 +98,7 @@ function renderPastDetail(c) {
   const branch = c.branch && c.branch !== 'HEAD' ? `<span class="mono">${esc(c.branch)}</span>` : '';
   $('#d-head').innerHTML = `
     <button type="button" class="btn small back" data-act="back">‹ All sessions</button>
-    <div class="d-title"><span class="tid${c.ticket ? ' ticket' : ''}">${esc(c.ticket || 'No ticket')}</span><h2>${esc(c.title || short(c.repo))}</h2></div>
+    <div class="d-title"><span class="tid${c.ticket ? ' ticket' : ''}">${esc(c.ticket || 'No ticket')}</span><h2>${esc(pastTitle(c) || short(c.repo))}</h2></div>
     <div class="d-tools"><button type="button" class="btn small" data-act="resume-conversation">Resume</button></div>
     <div class="d-meta">
       <span class="state ${KIND.ended.cls}">${KIND.ended.label} · last active ${since(c.updatedAt)} ago</span>
