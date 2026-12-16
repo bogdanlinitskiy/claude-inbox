@@ -18,10 +18,7 @@
     container: rail / inline-size;
   }
 
-  /* Too narrow for the branch to say anything: six characters and an ellipsis is worse than nothing, and the
-     detail header carries it anyway. */
   @container rail (max-width: 380px) {
-    .row-branch { display: none; }
     /* The split across the states is the readout; the total is implied by it. */
     .scope .scope-n { display: none; }
   }
@@ -83,10 +80,10 @@
 
   .row {
     --tone: transparent;
-    position: relative; display: grid; gap: 3px; width: 100%; text-align: left;
+    position: relative; display: grid; gap: 1px; width: 100%; text-align: left;
     border: 0; border-bottom: 1px solid var(--line);
     background: transparent; color: inherit;
-    padding: 10px 14px 11px 16px;
+    padding: 7px 14px 8px 16px;
     transition: background-color 120ms ease;
 
     /* The bar on the left carries the state, so it reads from across the screen. */
@@ -110,6 +107,20 @@
   }
   @keyframes land { 40% { background-color: color-mix(in oklab, var(--wait) 22%, transparent); } }
 
+  /* An error, or a worker gone silent: the same, in red. */
+  .row.r-fail {
+    --tone: var(--fail);
+    background: color-mix(in oklab, var(--fail) 8%, transparent);
+    & .row-text { color: var(--fg); font-weight: 500; }
+  }
+  /* Selecting a row that waits does not take its colour away. */
+  .row[aria-current="true"]:is(.r-needs, .r-fail) {
+    background: color-mix(in oklab, var(--tone) 10%, var(--surface-2));
+    &::before { background: var(--tone); }
+    /* --faint is too faint on the tint. */
+    & .age, & .row-tag { color: var(--muted); }
+  }
+
   /* Working: one hairline sweep along the bottom edge. */
   .row.r-work {
     --tone: color-mix(in oklab, var(--work) 70%, transparent);
@@ -122,6 +133,7 @@
   @keyframes sweep { from { background-position: -50% 0; } to { background-position: 150% 0; } }
 
   .row.r-done { --tone: color-mix(in oklab, var(--done) 55%, transparent); }
+  .row.r-off { --tone: var(--line-2); }
   .row.r-ended {
     opacity: 0.55;
     &:hover, &[aria-current="true"] { opacity: 1; }
@@ -137,15 +149,7 @@
     font-size: clamp(var(--t-md), 4cqi, var(--t-lg)); font-weight: 650; letter-spacing: -0.01em;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  .row-repo { flex: none; font: 600 var(--t-xs) var(--font-ui); color: var(--muted); white-space: nowrap; }
-
-  /* The branch holds the width the state pill used to take. It is the one fact you act on outside the app,
-     so it ellipsises rather than wrapping the strip. */
-  .row-branch {
-    flex: 0 1 auto; min-width: 0;
-    font: 500 var(--t-xs) var(--font-mono); color: var(--faint);
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
+  .row-repo { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font: 500 var(--t-xs) var(--font-ui); color: var(--muted); white-space: nowrap; }
 
   /* Only on a ticket that has more than one live session. Neutral until you reach for it: the accent belongs
      to the mark and to one button per view. */
@@ -160,9 +164,15 @@
   .age { margin-left: auto; font: 500 var(--t-xs) var(--font-mono); font-variant-numeric: tabular-nums; color: var(--faint); white-space: nowrap; }
   .row-text {
     min-width: 0; font-size: var(--t-sm); color: var(--muted);
-    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden;
     overflow-wrap: anywhere;
+
+    & .k { margin-right: 6px; font-weight: 650; color: var(--muted); }
+    & .k-wait { color: var(--wait); }
+    & .k-fail { color: var(--fail); }
+    & code { font-size: 12px; color: var(--work); }
   }
+  .row.r-ended .row-text { -webkit-line-clamp: 2; }
   .row-flag { font: 600 var(--t-xs) var(--font-ui); color: var(--fail); }
   .row-tag { font: 500 var(--t-xs) var(--font-mono); color: var(--faint); white-space: nowrap; }
 

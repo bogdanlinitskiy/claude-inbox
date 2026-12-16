@@ -80,6 +80,8 @@
         background: color-mix(in oklab, var(--accent) 82%, white);
         box-shadow: 0 8px 22px -8px var(--accent);
       }
+      /* The accent marks the one button that is ready to press, so a button that is not has none. */
+      &:disabled { background: var(--surface-3); color: var(--fg); border-color: var(--line-2); box-shadow: none; }
     }
     &.danger {
       color: var(--fail); background: transparent;
@@ -100,7 +102,7 @@
   .theme-btn { min-width: 58px; }
 
   /* The ambient settings as one control. Inside it a button gives up its own box - the cluster draws the
-     border once - so the top bar reads as a settings group and a primary action, not six equal rectangles.
+     border once - so the top bar reads as a settings group and one action, not six equal rectangles.
      An off toggle stays quiet; an on one lifts to the pressed surface, which is what carries on/off now that
      the labels no longer spell it. */
   .cluster {

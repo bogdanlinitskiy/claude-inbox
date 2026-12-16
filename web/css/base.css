@@ -30,8 +30,6 @@
   /* Framed: held for one beat while the host answers home:theme?, so the first paint is its theme and not
      a flash of the wrong one. js/theme.js drops the class on the answer, or after its timeout. */
   html.theme-wait body { visibility: hidden; }
-  /* The framing page's tab already names the app, and it owns the theme. */
-  html.framed .brand, html.framed .theme-btn { display: none; }
 
   button, input, select, textarea { font: inherit; color: inherit; }
   button { cursor: pointer; }

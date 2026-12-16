@@ -80,3 +80,42 @@ func TestMenuSame(t *testing.T) {
 	assert.True(t, a.Same(a))
 	assert.False(t, a.Same(b))
 }
+
+func TestChoices(t *testing.T) {
+	menu, ok := ParseMenu(screen(t, "permission-bash-lowercase-footer.txt"))
+	require.True(t, ok)
+	assert.Equal(t, []state.Option{{Label: "Yes"}, {Label: "No"}}, menu.Choices(), "the scroll hint is no part of an entry")
+
+	wrapped, ok := ParseMenu("Do you want to proceed?\n❯ 1. Yes\n  2. Yes, and always allow access to\n  /tmp from this project\n  3. No\n\nEsc to cancel\n")
+	require.True(t, ok)
+	assert.Equal(t, "Yes, and always allow access to /tmp from this project", wrapped.Choices()[1].Label)
+}
+
+func TestSameChoices(t *testing.T) {
+	seen := []state.Option{{Label: "Yes"}, {Label: "Yes, and always allow access to /tmp from this project"}, {Label: "No"}}
+
+	assert.True(t, sameChoices(seen, []state.Option{{Label: "Yes"}, {Label: "Yes, and always allow access to /t"}, {Label: "No"}}), "cut by a narrower terminal")
+	assert.False(t, sameChoices(seen, []state.Option{{Label: "Yes"}, {Label: "Yes, and always allow curl"}, {Label: "No"}}))
+	assert.False(t, sameChoices(seen, seen[:2]))
+}
+
+func TestTrustWarning(t *testing.T) {
+	assert.Nil(t, TrustWarning(screen(t, "trust-prompt.txt")))
+	assert.Equal(t, &state.Warning{
+		Text: "This folder pre-approves 5 tool permissions in .claude/settings.local.json",
+		Items: []string{
+			"Bash(docker exec *)", "PowerShell(docker exec php *)", "Bash(git show *)", "Read(//home/user/.claude/**)",
+			"Read(//home/user/.cache/claude/-home-user-work-shop…",
+		},
+	}, TrustWarning(screen(t, "trust-prompt-preapproved.txt")))
+	assert.Equal(t, []string{"Edit(a, b)", "Bash(x)"}, splitList("Edit(a, b), and Bash(x)"))
+}
+
+func TestPermissionWarning(t *testing.T) {
+	assert.Nil(t, PermissionWarning(screen(t, "permission-bash-manual.txt")))
+	assert.Nil(t, PermissionWarning(screen(t, "question-2-options.txt")))
+	assert.Equal(t, &state.Warning{
+		Text:  "A variable in this command can't be checked before it runs",
+		Items: []string{"Rule Bash(date *) from user settings overrides auto mode."},
+	}, PermissionWarning(screen(t, "permission-bash-lowercase-footer.txt")))
+}

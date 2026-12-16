@@ -4,10 +4,18 @@
   .d-tools { margin-left: 0; width: 100%; }
 }
 
+/* Framed by the embed origin: that page's tab already names the app, and it owns the theme. Unlayered, so it wins over
+   the display of the two in chrome.css. */
+html.framed :is(.brand, .theme-btn) { display: none; }
+
+/* No sessions at all: the list has nothing to say, so the start screen takes its room. */
+.main.start { grid-template-columns: minmax(0, 1fr); }
+.main.start .rail { display: none; }
+
 @media (max-width: 880px) {
   .main { grid-template-columns: minmax(0, 1fr); }
   .main.show-detail .rail { display: none; }
-  .main:not(.show-detail) .detail { display: none; }
+  .main:not(.show-detail, .start) .detail { display: none; }
   .back { display: inline-flex; }
   .d-tools { margin-left: 0; }
   .keys-btn { display: none; }
@@ -50,5 +58,5 @@ html.solo .rail, html.solo .d-head { display: none; }
 html.solo :is(.tabs, .reply):empty { display: none; }
 html.solo .main .detail { display: grid; border: 0; border-radius: 0; box-shadow: none; }
 /* Without its header the pane's rows are tabs, session, message box; an empty pane is one row. */
-html.solo .main .detail { grid-template-rows: auto minmax(0, 1fr) auto; }
+html.solo .main .detail { grid-template-rows: auto minmax(72px, 1fr) minmax(0, auto); }
 html.solo .main .detail.empty { grid-template-rows: minmax(0, 1fr); }

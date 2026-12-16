@@ -74,6 +74,8 @@ func (m *Manager) Answer(ctx context.Context, id string, a AnswerRequest) (Info,
 	wait.seq = s.Seq
 
 	switch {
+	case a.Option != nil && s.Kind == state.KindPermission:
+		return m.choose(ctx, e, s, screen, *a.Option, wait)
 	case a.Option != nil:
 		return m.sendExpectingHook(ctx, e, func() ([]answer.Step, error) { return answer.Option(s, *a.Option) }, wait)
 	case a.Text != nil && s.Kind == state.KindPermission:
@@ -166,6 +168,49 @@ func (m *Manager) answerOnItsWay(e *entry, seq int) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return e.pending != nil && e.pending.isAnswer() && e.pending.seq == seq
+}
+
+// choose picks one entry of the permission menu.
+func (m *Manager) choose(ctx context.Context, e *entry, s state.Session, screen string, i int, wait pending) (Info, error) {
+	steps, denied, err := answer.Choice(s, screen, i)
+	if errors.Is(err, answer.ErrMenuChanged) {
+		// The page shows choices that are not on the screen any more: read them again at the next poll.
+		m.mu.Lock()
+		e.screenInterval, e.screenCheckedAt = 0, time.Time{}
+		m.mu.Unlock()
+	}
+	if err != nil {
+		return Info{}, err
+	}
+	if !denied {
+		return m.sendExpectingHook(ctx, e, func() ([]answer.Step, error) { return steps, nil }, wait)
+	}
+	if err := m.execute(ctx, e.pane, steps); err != nil {
+		return Info{}, err
+	}
+	if err := m.cfg.Store.AppendAppEvent(e.meta.ID, state.EventDenied, m.cfg.Now()); err != nil {
+		return Info{}, err
+	}
+	return m.Get(e.meta.ID)
+}
+
+// Review marks the finished turn with seq as done, so the session stops waiting on the user. It sends Claude
+// nothing.
+func (m *Manager) Review(id string, seq int) (Info, error) {
+	_, s, err := m.lookup(id)
+	if err != nil {
+		return Info{}, err
+	}
+	if seq != s.Seq {
+		return Info{}, ErrStale
+	}
+	if s.Kind != state.KindDone {
+		return Info{}, answer.ErrWrongState
+	}
+	if err := m.appendAppEvent(id, state.EventReviewed, state.SeqPayload{Seq: seq}); err != nil {
+		return Info{}, err
+	}
+	return m.Get(id)
 }
 
 // deny picks No on the permission menu. Claude Code fires no hook for it, so the app records it.

@@ -39,9 +39,11 @@ state with one pure function, tested against a recorded run (`testdata/spike-hoo
 App events (`source: "app"`): `interrupt` (Esc sent), `denied` (No picked on a permission menu), `trust_prompt`
 (the trust screen is showing), `pane_gone` (tmux session vanished), `process_gone` (the `claude` process of a
 discovered session is gone), `closed`, `screen_prompt` (a menu no hook reported is on the screen; the payload is
-that menu as a question), `screen_prompt_gone` (that menu left the screen unanswered) and `answered` (an answer
-from the app took a menu off the screen before any hook said so) and `stalled` (a working session of a group has
-fired nothing for 5 minutes). The last four carry a `seq`, so an event that
+that menu as a question), `screen_prompt_gone` (that menu left the screen unanswered), `answered` (an answer
+from the app took a menu off the screen before any hook said so), `stalled` (a working session of a group has
+fired nothing for 5 minutes), `permission_choices` (the entries of the permission menu on the screen, and the
+warning above its question) and `reviewed` (the user marked a finished turn as done). `trust_prompt` carries the
+warning on the trust screen, if it has one. The last five carry a `seq`, so an event that
 arrives after the session has moved on changes nothing. Interrupt and Deny fire no hook, the trust screen comes
 before any hook, and Claude Code asks some things without a hook at all, so the app records them itself. Keeping
 them in the same file keeps one ordered history per session, so a restart replays exactly what happened.
@@ -102,14 +104,20 @@ socket), `github.com/stretchr/testify` (tests). Everything else is the standard 
 ## State machine
 
 Session state: `kind` (Trust, Idle, Working, Question, Permission, Done, Ended, Unknown), `since`, `seq`
-(incremented on every change), plus the content of the current kind. Trust counts as "needs you".
+(incremented on every change), plus the content of the current kind.
+
+A session is *blocked* while a menu is on its screen (Trust, Question, Permission) or it is stalled: it cannot go
+on, the screen reader leaves it alone, and a coordinator gets no notices. It *needs you* (`needsYou`) when it is
+blocked, or when its turn ended on an error or with `points` and was not marked as done. For a worker of a group
+only the error counts: its questions are its coordinator's.
 
 | Event | New state |
 |---|---|
 | any hook event with a non-empty `agent_id` | unchanged |
 | `SessionStart` | Idle |
-| `UserPromptSubmit`, `PostToolUse`, `PostToolUseFailure`, `PermissionDenied` | Working |
-| `PreToolUse` | Working; activity = tool name plus its `description` or `command` |
+| `UserPromptSubmit` while Working | unchanged: the prompt is queued, and the tool that runs goes on |
+| `UserPromptSubmit` otherwise, `PostToolUse`, `PostToolUseFailure`, `PermissionDenied` | Working |
+| `PreToolUse` | Working; activity = tool name plus its `description` or `command`; `command` = the command of a Bash call |
 | `PermissionRequest`, `tool_name` = `AskUserQuestion` | Question; questions with options and `multiSelect` |
 | `PermissionRequest`, any other tool | Permission; tool, command, description |
 | `PermissionRequest` whose `tool_input` does not parse | Unknown |
@@ -117,7 +125,9 @@ Session state: `kind` (Trust, Idle, Working, Question, Permission, Done, Ended, 
 | `StopFailure` | Done, marked as an error |
 | `SessionEnd` with `reason` `clear` or `resume` | unchanged: the next conversation starts in the same process |
 | `SessionEnd`, app `pane_gone`, `process_gone`, `closed` | Ended |
-| app `trust_prompt` | Trust |
+| app `trust_prompt` | Trust, with its `warning` |
+| app `permission_choices` for the current `seq`, while Permission | Permission, with `choices` and `warning`; `seq` stays, so an answer picked meanwhile is not stale |
+| app `reviewed` for the current `seq`, while Done | Done, marked `reviewed` |
 | app `interrupt`, app `denied` | Idle |
 | app `screen_prompt` | Question read from the screen, marked `fromScreen`; ignored when a hook already said what the session waits on |
 | app `screen_prompt_gone` for the current `seq` | back to the state the session was in before the menu appeared |
@@ -132,8 +142,9 @@ Session state: `kind` (Trust, Idle, Working, Question, Permission, Done, Ended, 
 | Question, option *i* (0-based) | `i+1` |
 | Question, free text | `len(options)+1`, then the text as literal, then `Enter` |
 | Question with several sub-questions or `multiSelect` | refused; the page says "Answer in the terminal" |
-| Permission, Allow | `1` |
-| Permission, Deny | the number of the `No` entry, read from `capture-pane`, then an app `denied` event |
+| Permission, choice *i* (0-based) | `i+1`, if the menu on the screen still has the choices the page showed, else refused; a `No` entry is followed by an app `denied` event |
+| Permission, Allow (no choices read yet) | `1` |
+| Permission, Deny (no choices read yet) | the number of the `No` entry, read from `capture-pane`, then an app `denied` event |
 | Permission, free text | Deny, then the text as a normal message (after Deny, Claude waits for "what to do instead") |
 | Message (Working, Done, Idle) | the text as literal, then `Enter`; while Working, Claude queues it |
 | Interrupt | `Escape`, then an app `interrupt` event |
@@ -170,6 +181,7 @@ Errors are `{message, code}`.
 | `POST /api/session/{id}/message` | `{text}`. |
 | `POST /api/session/{id}/send` | `{to, text}`: session `{id}` messages the session of its group named `to` (tmux name or id); see [Session groups](#session-groups). |
 | `POST /api/session/{id}/interrupt` | Sends Esc. |
+| `POST /api/session/{id}/review` | `{seq}`: marks a finished turn as done, so it stops needing the user. Sends no keys; 409 when the session moved on. |
 | `POST /api/session/{id}/action` | `{list, index, input}`: the action at `index` of `primary` or `secondary`. A `send` action goes through the message path (`{input}` replaced) and answers `{session}`. A `run` action runs `sh -c <command>` in the session's folder with `$INBOX_INPUT`, in its own process group, killed after 5 minutes, and answers `{run: {exitCode, output, truncated, timedOut}}` with the last 16 KiB of output; 409 while the session is working or its folder is unknown. An unknown action or a missing input is a 400. |
 | `GET /api/session/{id}/diff` | Files with +/−, patch, untracked files, and `uncommitted`: the paths a commit would take. |
 | `POST /api/session/{id}/commit` | `{message, paths}`: `git add --all -- <paths>`, `git commit -m <message> -- <paths>`, paths literal; answers `{output}`. 409 while the session is working. |
@@ -204,7 +216,8 @@ can frame the app (clickjacking).
    `tmux new-session -d -s <name> -c <dir> -e INBOX_SESSION=<id> -x 200 -y 50 -- claude --settings <hook-settings.json> --permission-mode auto <prompt>`.
 5. Set `status off` and `mouse on` on that tmux session: no tmux bar in the page, and the mouse wheel scrolls.
 6. If no `SessionStart` arrives within 3 s, capture the pane; if it shows the trust question, append
-   `trust_prompt`. The page then asks "Trust this folder?".
+   `trust_prompt` with the warning about permissions the folder's settings give. The page then asks "Trust this
+   folder?".
 
 ## Session groups
 
@@ -260,9 +273,13 @@ History.
 Hooks do not cover everything Claude Code asks: a new MCP server, a usage limit, and other prompts reach the
 screen with no hook behind them. So the app reads the screen (`capture-pane`) of each session that runs in tmux,
 waits on nothing a hook reported, has no answer on its way, and has been quiet for 2 s. A numbered menu there
-becomes a `screen_prompt`, which the page shows as a question tagged "from screen"; when the menu leaves the
+becomes a `screen_prompt`, which the page shows as a question marked "read from the screen"; when the menu leaves the
 screen unanswered, a `screen_prompt_gone` puts the session back where it was. A session whose screen keeps
 showing the same menu is not recorded again.
+
+A permission's hook names the tool but not the menu's entries, so the app reads those too: at every poll for the
+first 3 s, as the menu is drawn a moment after the hook, then at the growing interval below, in case another menu
+takes its place. Each menu that differs from the last becomes a `permission_choices`.
 
 The wait between those reads starts at 2 s and doubles, up to 30 s, for every read that finds nothing — a session
 left finished overnight costs a handful of reads instead of one every two seconds. Anything worth watching puts it

@@ -25,6 +25,14 @@ const (
 
 	// trustQuestion is the folder-trust screen, which Claude Code shows before any hook can fire.
 	trustQuestion = "Is this a project you created or one you trust?"
+
+	// warningMark opens the warning on the trust screen about what the folder's settings already allow, and
+	// warningEnd the sentence that closes it ("These will apply without asking. Only proceed if …").
+	warningMark = "⚠"
+	warningEnd  = "These will apply "
+
+	// terminalHint opens a line that names a command to type in the terminal ("/permissions to let auto mode …").
+	terminalHint = "/"
 )
 
 var (
@@ -37,6 +45,16 @@ var (
 
 	// separatorLine is a rule or a blank line between entries, which never carries a label.
 	separatorLine = regexp.MustCompile(`^[\s\x{00a0}─━╌┄═-]*$`)
+
+	// commandRule is the dashed rule Claude Code draws above and below the command a permission is about. What it
+	// warns about stands between the second rule and the question.
+	commandRule = regexp.MustCompile(`^[\s\x{00a0}]*╌{3,}[\s\x{00a0}]*$`)
+
+	// scrollHint stands under a menu in a terminal too low for it: "↑ 2 more lines".
+	scrollHint = regexp.MustCompile(`^[\s\x{00a0}]*[↑↓]\s+\d+ more lines?`)
+
+	// noLabel is the label of a menu's No entry; noEntry below is its whole line.
+	noLabel = regexp.MustCompile(`^No(?:$|,)`)
 
 	// noEntry is "   4. No" or "❯ 4. No", optionally followed by ", and tell Claude …" in other Claude Code
 	// versions. Deny reads its number off the screen, because the number moves with the permission mode.

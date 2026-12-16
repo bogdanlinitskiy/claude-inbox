@@ -15,6 +15,11 @@ let preset = null;
 let presetWrote = { title: '', prompt: '' };
 const PRESET_HOLES = /\{(ticket|input)\}/;
 
+async function loadRepos() {
+  repoList ??= await api('GET', '/api/repos');
+  return repoList;
+}
+
 async function openModal() {
   // A native <dialog>: the browser owns the backdrop, the focus trap, Esc, and the inertness of the page
   // behind it, and css/overlay.css animates it in and out with @starting-style.
@@ -23,7 +28,7 @@ async function openModal() {
   if (!repoList) {
     $('#ns-repos').innerHTML = '<p class="hint pick-none">Loading…</p>';
     try {
-      repoList = await api('GET', '/api/repos');
+      await loadRepos();
     } catch (err) {
       $('#ns-repos').innerHTML = '';
       showFormError(errorText(err));
@@ -255,6 +260,7 @@ $('#new-form').addEventListener('submit', async e => {
     resetPreset();
     picked.clear();
     chosen = '';
+    startDraft = '';
     setMode(multi);
     for (const info of started) apply({ session: info, live: false });
     select(started[0].id);

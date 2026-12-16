@@ -65,51 +65,69 @@ function emptyHtml(e) {
 }
 
 function toneOf(s) {
-  if (needs(s)) return 'r-needs';
+  if (needs(s)) return s.state.failed || s.state.stalled ? 'r-fail' : 'r-needs';
+  if (s.state.failed) return 'r-off';
   return s.state.kind === 'working' ? 'r-work' : 'r-done';
 }
 
+// rowTextHtml is a row's second line: what the session waits for, then what it says, or the command it runs. A
+// state the line does not spell out is still said to a screen reader, which cannot see the stripe.
+function rowTextHtml(s) {
+  const st = s.state;
+  const state = stateOf(s);
+  const loud = needs(s) || st.failed || st.kind === 'unknown';
+  const word = loud ? `<span class="k ${state.cls.replace('s-', 'k-')}">${esc(state.label)}</span>` : `<span class="sr">${esc(state.label)}: </span>`;
+  let text = esc(summary(s));
+  if (st.kind === 'working' && !st.stalled && st.command) text = `<code>${esc(st.command)}</code>`;
+  if (st.kind === 'permission' && st.permission?.tool === 'Bash') text = esc(st.permission.detail);
+  return `<span class="row-text">${word}${text}</span>`;
+}
+
+// A row is two lines: which session, then its state in words. The branch is in the detail header, and here in the
+// repository's tooltip.
+function rowShell(s, cls, name, title, aside, marks) {
+  return `<button type="button" class="row ${cls}" data-id="${esc(s.id)}" aria-current="${s.id === selectedId}">
+    <span class="row-head"><span class="row-title" title="${esc(title)}">${esc(name)}</span>${aside}${marks}<span class="age">${since(s.state.changedAt)}</span></span>
+    ${rowTextHtml(s)}
+  </button>`;
+}
+
+const notSent = s => (s.delivery === 'failed' ? '<span class="row-flag">Not sent</span>' : '');
+
 function rowHtml(s) {
   if (s.group) return groupRowHtml(s);
-  const k = KIND[s.state.kind] || KIND.unknown;
-  const text = summary(s);
-  // The stripe and the block heading already say which state this is, so the pill stays only where the kind
-  // is finer than the block - Question, Permission, Idle - and goes where it would repeat the heading.
-  const pill = k.label === BLOCK[block(s)] ? '' : `<span class="state ${k.cls}">${k.label}</span>`;
-  const branch = s.branch ? `<span class="row-branch" title="${esc(s.branch)}">${esc(s.branch)}</span>` : '';
   // A span, not a button: a button inside a button is invalid. The rail's click handler reads the attribute,
   // and the keyboard reaches the same thing with t on the selected row.
   const tix = s.ticket && tixCount.get(s.ticket) > 1
     ? `<span class="row-tix" data-ticket="${esc(s.ticket)}" title="Show only ${esc(s.ticket)}">${esc(s.ticket)}</span>`
     : '';
-  const flag = s.delivery === 'failed' ? '<span class="row-flag">Not sent</span>' : '';
-  const tag = (s.discovered ? `<span class="row-tag" title="Started outside the app${s.inTmux ? ', in tmux' : ''}">${s.inTmux ? 'yours · tmux' : 'yours'}</span>` : '')
-    + (s.worktree ? `<span class="row-tag" title="${esc(s.dir)}">worktree</span>` : '')
-    + (s.state.fromScreen ? '<span class="row-tag" title="No hook reported this; the app read it from the terminal">from screen</span>' : '');
+  const tag = (s.discovered ? `<span class="row-tag" title="Started outside the app${s.inTmux ? ', in tmux' : ''}">yours</span>` : '')
+    + (s.worktree ? `<span class="row-tag" title="${esc(s.dir)}">worktree</span>` : '');
   // The title is what tells two sessions in one repository apart, so it leads the row; without one, the
   // repository takes its place, as in the detail header.
   const repo = short(s.repo) || 'unknown folder';
   const name = s.title || repo;
-  const meta = (s.title ? `<span class="row-repo">${esc(repo)}</span>` : '') + branch + pill + flag + tag + tix;
-  return `<button type="button" class="row ${toneOf(s)}" data-id="${esc(s.id)}" aria-current="${s.id === selectedId}">
-    <span class="row-head"><span class="row-title" title="${esc(name)}">${esc(name)}</span><span class="age">${since(s.state.changedAt)}</span></span>
-    ${meta ? `<span class="row-top">${meta}</span>` : ''}
-    <span class="row-text">${esc(text)}</span>
-  </button>`;
+  const aside = s.title ? `<span class="row-repo" title="${esc([repo, s.branch].filter(Boolean).join(' \u00b7 '))}">${esc(repo)}</span>` : '';
+  return rowShell(s, toneOf(s), name, name, aside, notSent(s) + tag + tix);
 }
 
-// groupRowHtml is a row inside a group's block. The header carries the ticket, title and branch, and no state
-// block heading sits above the row, so the row names its repository and its state.
+// groupNames is what a row inside a group's block is called, and the quieter word beside it: the ticket where
+// the members have different ones, else the repository, and the tmux name when that still names two of them.
+function groupNames(s) {
+  const repo = m => short(m.repo) || 'unknown folder';
+  if (s.role === 'coordinator') return ['Coordinator', repo(s)];
+  const workers = [...sessions.values()].filter(m => m.group === s.group && m.role !== 'coordinator');
+  const byTicket = new Set(workers.map(m => m.ticket || '')).size > 1;
+  const nameOf = m => (byTicket && m.ticket) || repo(m);
+  const name = nameOf(s);
+  if (workers.filter(m => nameOf(m) === name).length > 1) return [s.tmuxName, ''];
+  return [name, name === repo(s) ? s.ticket || '' : repo(s)];
+}
+
 function groupRowHtml(s) {
-  const k = s.state.stalled ? STALLED : KIND[s.state.kind] || KIND.unknown;
-  const coordinator = s.role === 'coordinator';
-  const name = coordinator ? 'Coordinator' : short(s.repo) || 'unknown folder';
-  const flag = s.delivery === 'failed' ? '<span class="row-flag">Not sent</span>' : '';
-  return `<button type="button" class="row in-group ${toneOf(s)}" data-id="${esc(s.id)}" aria-current="${s.id === selectedId}">
-    <span class="row-head"><span class="row-title" title="${esc(s.tmuxName)}">${esc(name)}</span><span class="age">${since(s.state.changedAt)}</span></span>
-    <span class="row-top"><span class="state ${k.cls}">${k.label}</span>${coordinator ? `<span class="row-repo">${esc(short(s.repo))}</span>` : ''}${flag}</span>
-    <span class="row-text">${esc(summary(s))}</span>
-  </button>`;
+  const [name, beside] = groupNames(s);
+  const aside = beside ? `<span class="row-repo">${esc(beside)}</span>` : '';
+  return rowShell(s, `in-group ${toneOf(s)}`, name, s.tmuxName, aside, notSent(s));
 }
 
 // groupHeadHtml heads a group's block: what the group works on, and how its sessions sit across the states. It
@@ -193,6 +211,11 @@ function renderDetail() {
   const s = sessions.get(selectedId);
   const detail = $('#detail');
   const c = past.get(selectedId);
+  // Nothing open and nothing to open: the whole space starts a session. A first message being typed there keeps
+  // it, also when a session from a terminal shows up meanwhile.
+  const empty = !sessions.size && filter !== 'history';
+  const start = loaded && !s && !c && !soloLink() && (empty || !!startDraft.trim());
+  $('#main').classList.toggle('start', start && empty);
   if (!s && c) {
     renderPastDetail(c);
     return;
@@ -205,6 +228,10 @@ function renderDetail() {
     $('#tabs').innerHTML = '';
     $('#reply').innerHTML = '';
     replyKey = '';
+    if (start) {
+      renderStart();
+      return;
+    }
     $('#pane').innerHTML = soloLink() ? soloEmptyHtml()
       : `<div class="empty-detail"><b>Nothing selected</b><span>Pick a session on the left, or start one with New session.</span></div>`;
     return;
@@ -282,8 +309,8 @@ async function saveRename(s, title) {
 }
 
 function headHtml(s) {
-  const k = s.state.stalled ? STALLED : KIND[s.state.kind] || KIND.unknown;
-  const sinceLabel = SINCE_LABEL[s.state.kind] || 'waiting';
+  const k = stateOf(s);
+  const sinceLabel = sinceWord(s);
   const closeLabel = s.discovered ? 'Hide' : closeArmed === s.id ? 'Click again to close' : 'Close session';
   return `
     <button type="button" class="btn small back" data-act="back">‹ All sessions</button>

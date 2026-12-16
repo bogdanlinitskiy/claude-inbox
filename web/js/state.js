@@ -32,13 +32,18 @@ const KIND = {
   done: { label: 'Done', cls: 's-done' },
   ended: { label: 'Ended', cls: 's-ended' },
 };
+// A turn that ended on an error (internal/state, Failed), and the same once you marked it as done: that one waits
+// on nobody, so its pill does not pulse.
+const FAILED = { label: 'Error', cls: 's-fail' };
+const FAILED_SEEN = { label: 'Error', cls: 's-idle' };
 // A working session of a group that fired nothing for a while (internal/state, EventStalled).
 const STALLED = { label: 'No activity', cls: 's-fail' };
 const STALLED_TEXT = 'Working, but nothing has happened for several minutes. It may have lost its connection: check the Terminal tab.';
 const SINCE_LABEL = { working: 'for', done: 'finished', idle: 'idle for' };
+const sinceWord = s => (s.state.failed ? 'stopped' : SINCE_LABEL[s.state.kind] || 'waiting');
 const EMPTY = {
   all: { head: 'No sessions yet', body: 'Start one with New session, or run claude-tmux in a terminal.' },
-  needs: { head: 'Nothing is waiting on you', body: 'A session lands here the moment it asks a question or wants a permission.' },
+  needs: { head: 'Nothing is waiting on you', body: 'A session lands here the moment it asks something, wants a permission or stops with an error.' },
   working: { head: 'Nothing is running', body: 'A session sits here while Claude is working in it.' },
   done: { head: 'Nothing has finished', body: 'A session moves here when it stops, and when it goes idle.' },
   history: { head: 'No past conversations', body: 'A conversation is kept here after its session ends.' },
@@ -87,6 +92,8 @@ const nothingOnScreen = new Map();
 let closeArmed = null;
 let renamingId = null;
 let repoList = null;
+// The first message typed on the start screen (start.js), kept while other sessions come and go.
+let startDraft = '';
 // Files the Diff tab shows expanded, by path, so a Refresh keeps them open.
 const openDiffFiles = new Set();
 // The session the Diff tab last loaded and its uncommitted paths, which the commit dialog commits.

@@ -131,6 +131,13 @@ async function act(s, action, target) {
         toast('Could not interrupt', errorText(err));
       }
       break;
+    case 'review':
+      try {
+        apply({ session: await api('POST', `/api/session/${encodeURIComponent(s.id)}/review`, { seq: s.state.seq }), live: false });
+      } catch (err) {
+        toast('Could not mark it as done', errorText(err));
+      }
+      break;
     case 'refresh-diff':
       loadDiff(s);
       break;
@@ -186,8 +193,7 @@ document.querySelector('.filters').addEventListener('click', e => {
     ticketFilter = null;
     loadPast();
   }
-  renderCounts();
-  renderList();
+  render();
 });
 
 $('#detail').addEventListener('click', e => {
@@ -248,7 +254,7 @@ $('#detail').addEventListener('input', e => {
 // Enter sends; Shift+Enter starts a new line where the text can have several. The terminal's own textarea is
 // left alone.
 function enterSends(e) {
-  if (!e.target.matches('#reply-input, #ns-prompt') || e.key !== 'Enter' || e.isComposing) return;
+  if (!e.target.matches('#reply-input, #ns-prompt, #start-prompt') || e.key !== 'Enter' || e.isComposing) return;
   if (e.shiftKey && !e.target.hasAttribute('data-single-line')) return;
   e.preventDefault();
   e.target.form.requestSubmit();

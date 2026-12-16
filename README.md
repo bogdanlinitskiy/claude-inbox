@@ -60,9 +60,9 @@ Open the link it prints. Other install paths, the Docker build and what `setup` 
 
 ## What you get
 
-- **An inbox** — Needs you, Working, Done; each row with its repository, branch, state and how long it has been
+- **An inbox** — Needs you, Working, Done; each row with its repository, state and how long it has been
   in it. Sessions on one ticket sit together.
-- **Answers in the app** — option buttons and free text for questions, Allow / Deny for permissions, a message box
+- **Answers in the app** — option buttons and free text for questions, Claude's own choices for permissions, a message box
   and Interrupt while Claude works.
 
   ![Answering a question with one of its options](docs/media/answer-option.gif)

@@ -42,6 +42,8 @@ const (
 	// maxScreenInterval caps the backoff of the screen reads. A session nobody touches is read a few times an
 	// hour instead of every couple of seconds, and a menu that appears on it is still seen within this.
 	maxScreenInterval = 30 * time.Second
+	// choicesSoon is how long after its hook a permission menu may take to be drawn.
+	choicesSoon = 3 * time.Second
 	resumeFlag         = "--resume"
 	modelFlag          = "--model"
 	effortFlag         = "--effort"
@@ -364,6 +366,7 @@ func (m *Manager) Run(ctx context.Context) {
 			m.deliverNotices(ctx)
 			m.checkPending(ctx)
 			m.checkTrust(ctx)
+			m.checkChoices(ctx)
 			m.checkScreens(ctx)
 		case <-discoveries.C:
 			m.discover(ctx)
@@ -896,7 +899,7 @@ func (m *Manager) readNew(e *entry, live bool) (bool, error) {
 		e.lastEventAt = rec.TS
 		// Something happened, so the screen is worth reading at the base interval again.
 		e.screenInterval = 0
-		if e.state.Seq != seq {
+		if e.state.Seq != seq || rec.Event == state.EventPermissionChoices {
 			changed = true
 		}
 		// Any hook after a send proves Claude reacted, also one that comes after the send was given up on.
@@ -1048,7 +1051,7 @@ func (m *Manager) checkTrust(ctx context.Context) {
 			continue
 		}
 		if answer.IsTrustPrompt(screen) {
-			if err := m.cfg.Store.AppendAppEvent(c.id, state.EventTrustPrompt, now); err != nil {
+			if err := m.appendAppEvent(c.id, state.EventTrustPrompt, state.TrustPayload{Warning: answer.TrustWarning(screen)}); err != nil {
 				m.cfg.Logger.Error("record trust prompt", "session", c.id, "err", err)
 			}
 		}
@@ -1067,7 +1070,7 @@ func (m *Manager) checkScreens(ctx context.Context) {
 	var due []check
 	m.mu.Lock()
 	for _, e := range m.entries {
-		hooked := e.state.NeedsYou() && !e.state.FromScreen
+		hooked := e.state.Blocked() && !e.state.FromScreen
 		if !e.inTmux || e.pending != nil || hooked || e.ended() ||
 			now.Sub(e.lastEventAt) < m.cfg.ScreenCheckInterval || now.Sub(e.screenCheckedAt) < e.screenEvery(m.cfg.ScreenCheckInterval) {
 			continue
@@ -1101,6 +1104,48 @@ func (m *Manager) checkScreens(ctx context.Context) {
 		}
 		if err != nil {
 			m.cfg.Logger.Error("record a menu read from the screen", "session", c.e.meta.ID, "err", err)
+		}
+	}
+}
+
+// checkChoices reads the entries of each permission menu: the hook names the tool, never what can be answered. The
+// menu is drawn a moment after the hook, so a new permission is read at every poll, then ever less often, in case
+// another menu takes the place of the first.
+func (m *Manager) checkChoices(ctx context.Context) {
+	now := m.cfg.Now()
+	type check struct {
+		e *entry
+		s state.Session
+	}
+	var due []check
+	m.mu.Lock()
+	for _, e := range m.entries {
+		waits := e.state.Kind == state.KindPermission && e.inTmux && e.pending == nil
+		fresh := len(e.state.Choices) == 0 && now.Sub(e.lastEventAt) < choicesSoon
+		if !waits || (!fresh && now.Sub(e.screenCheckedAt) < e.screenEvery(m.cfg.ScreenCheckInterval)) {
+			continue
+		}
+		e.screenCheckedAt = now
+		if !fresh {
+			e.backOffScreen(m.cfg.ScreenCheckInterval)
+		}
+		due = append(due, check{e: e, s: e.state})
+	}
+	m.mu.Unlock()
+
+	for _, c := range due {
+		screen, err := c.e.pane.tmux.Capture(ctx, c.e.pane.target)
+		if err != nil {
+			m.cfg.Logger.Error("capture screen for the choices of a permission", "session", c.e.meta.ID, "err", err)
+			continue
+		}
+		menu, ok := answer.ParseMenu(screen)
+		if !ok || slices.Equal(menu.Choices(), c.s.Choices) {
+			continue
+		}
+		payload := state.ChoicesPayload{Seq: c.s.Seq, Choices: menu.Choices(), Warning: answer.PermissionWarning(screen)}
+		if err := m.appendAppEvent(c.e.meta.ID, state.EventPermissionChoices, payload); err != nil {
+			m.cfg.Logger.Error("record the choices of a permission", "session", c.e.meta.ID, "err", err)
 		}
 	}
 }
@@ -1143,6 +1188,10 @@ func (e *entry) info(ticketPattern *regexp.Regexp) Info {
 	}
 	if e.meta.Discovered {
 		info.Ticket = TicketIn(ticketPattern, e.branch)
+	}
+	// A worker's finished turn goes to its coordinator, questions and all; only an error is the user's.
+	if e.meta.Role == RoleWorker && e.state.Kind == state.KindDone && !e.state.Failed {
+		info.State.NeedsYou = false
 	}
 	if e.inTmux {
 		info.Attach = strings.Join(e.pane.tmux.AttachCommand(e.pane.target), " ")

@@ -9,6 +9,15 @@ const BLOCK_ORDER = ['needs', 'pinned', 'working', 'done'];
 // block is the rail block a row sits in. A session of a group sits in its group's block instead.
 const block = s => (needs(s) ? 'needs' : s.pinned ? 'pinned' : group(s));
 
+// stateOf is how a session's state is named and coloured: its kind, or what a finished turn left for you.
+function stateOf(s) {
+  const st = s.state;
+  if (st.stalled) return STALLED;
+  if (st.kind === 'done' && st.failed) return needs(s) ? FAILED : FAILED_SEEN;
+  if (st.kind === 'done' && needs(s)) return { label: `${st.points.length} questions`, cls: 's-wait' };
+  return KIND[st.kind] || KIND.unknown;
+}
+
 function summary(s) {
   const st = s.state;
   switch (st.kind) {
@@ -17,7 +26,7 @@ function summary(s) {
     case 'trust': return 'Asks whether to trust this folder';
     case 'unknown': return 'Waiting on something the app does not recognize. Check the terminal.';
     case 'working': return st.stalled ? STALLED_TEXT : st.activity || 'Working';
-    case 'done': return st.lastMessage || 'Finished';
+    case 'done': return (!st.failed && needs(s) && st.points[0].text) || st.lastMessage || 'Finished';
     case 'idle': return 'Waiting for a prompt';
     default: return 'Ended';
   }

@@ -13,24 +13,27 @@ another local tool can open the app without the printed link.
 
 The blocks, always in this order:
 
-- **Needs you** — a session waiting on a question, a permission, a folder it does not trust, or something the app
-  does not recognize. The row shows the question, or the command Claude wants to run.
-- **Pinned** — the sessions you pinned with **Pin** in the session header, whatever their state; each row says
-  its state. A pinned session that needs you shows under Needs you until it is answered. **Unpin** puts it back
+- **Needs you** — a session waiting on a question, a permission or a folder it does not trust, one that stopped with
+  an error, and one whose last reply ends with two or more numbered questions. The row says which, then the
+  question, the error, or the command Claude wants to run. **Mark as done** in the session moves a stopped or
+  finished one to Done without sending Claude anything.
+- **Pinned** — the sessions you pinned with **Pin** in the session header, whatever their state. A pinned session that needs you shows under Needs you until it is answered. **Unpin** puts it back
   in its state block. A session of a group stays in its group and has no Pin.
 - **Groups** — one block per group of sessions started together (see
   [Several repositories at once](#several-repositories-at-once)).
-- **Working** — Claude is busy. The row shows what it is doing.
+- **Working** — Claude is busy. The row shows the command it runs, or what else it is doing.
 - **Done** — finished or idle, with the last message.
 
-A group's sessions stay in its block whatever their state; each row says its own state. The group's header shows
+A group's sessions stay in its block whatever their state. Each row is named by its ticket when the sessions have
+different ones, else by its repository. A worker that finishes with questions asks its coordinator, not you, so it
+does not count as needing you; one that stops with an error does. The group's header shows
 the ticket, the title, the branch and how its sessions are split across the states. While one of them needs you,
 the header turns amber and the group moves above the other groups. Click the header to fold the group; a folded
 header still turns amber.
 
-Every row carries its repository, branch, state and how long it has been in that state. A row can also be
-tagged **from screen**, for a question the app read off the terminal rather than one Claude Code reported; see
-[Questions read from the screen](#questions-read-from-the-screen). The filters in the header
+A row is two lines: the title, the repository and how long it has been in its state, then what it waits on, runs or
+said last. Its left edge has the colour of its state. The branch is in the session header, and in the tooltip of the
+repository. The filters in the header
 (All, Needs you, Working, Done) narrow the list; the counts next to them are live.
 
 Sessions whose branch holds the same ticket id sit together inside their block. Click the ticket chip on a row, or
@@ -48,11 +51,18 @@ The reply box under the selected session changes with its state:
 
 | State | What you get |
 |---|---|
-| Question | The option buttons Claude offered, and free text |
-| Permission | Allow / Deny |
+| Question | The options Claude offered, and free text |
+| Permission | Every choice Claude Code offers, such as Allow once, Always allow, or Deny, and free text that denies and says what to do instead |
 | Untrusted folder | Trust / Don't trust |
 | Working | A message box (Claude reads it after the current step) and Interrupt |
 | Idle or finished | A message box |
+| Stopped with an error | The error, **Mark as done**, and a message box |
+
+A permission and an untrusted folder also show what Claude Code itself warns about: a part of the command it could
+not check, or the permissions the folder's own settings already give without asking. The choices and the warnings
+are read from the session's terminal, so they show for sessions in tmux; until the app has read them, a moment
+after the question, a permission has Allow once and Deny. A very long list of permissions is cut by Claude Code's
+own screen and ends in "…".
 
 An option, a permission, and an answer in your own words:
 
@@ -70,7 +80,8 @@ With `screenshots` set ([configuration.md](configuration.md)), **Screenshot** (<
 attaches the newest image of that folder to your next message; the message carries its path, so the session opens
 the file itself.
 
-Your own buttons sit above the reply box and in the Actions menu, see [actions.md](actions.md).
+Your own buttons sit under the reply box and in the Actions menu, see [actions.md](actions.md). While a session
+waits on a choice, the ones under the reply box step aside.
 
 Answers are typed into the session's tmux pane, so Claude sees exactly what it would see from the keyboard.
 
@@ -78,8 +89,8 @@ Answers are typed into the session's tmux pane, so Claude sees exactly what it w
 
 Claude Code asks some things without reporting them to the app: a new MCP server, a usage limit, and other
 prompts that reach the terminal with no hook behind them. For a session that runs in tmux, the app reads the
-screen every couple of seconds while it is quiet, and shows a numbered menu it finds there as a question tagged
-**from screen**. Answer it like any other.
+screen every couple of seconds while it is quiet, and shows a numbered menu it finds there as a question marked
+**read from the screen**. Answer it like any other.
 
 Such a question is read from the terminal rather than reported, so it carries less than a normal one: the
 options as they are written on the screen, and no description of the tool behind them. If the menu disappears
@@ -108,6 +119,10 @@ because you answered it in the terminal instead, the row goes back to what it sh
 The session header also holds Pin, Rename, Open in IDE (with `ide` set) and Close.
 
 ## Starting a session
+
+With no session in the list, the page itself starts one: pick a repository, type the first message and press
+**Start session**. **More options** opens the full form with what you typed. Next to it are the latest past
+conversations, each with **Resume**.
 
 **New session** asks for a repository or workspace, a ticket, a title and a first message, and can start the
 session in a new git worktree — an existing branch is checked out as it is, a new one starts from the default
@@ -169,7 +184,8 @@ folder.
 
 ## Alerts
 
-A desktop notification fires when a session starts waiting; clicking it selects that session. **Alerts on** in the
+A desktop notification fires when a session starts to need you, which includes stopping with an error and finishing
+with questions; clicking it selects that session. **Alerts on** in the
 header turns them off. The browser asks for permission the first time.
 
 **Sound off** in the header turns on a short two-note sound with each alert, for when you are away from the
@@ -185,7 +201,7 @@ A screen reader hears how many sessions need you each time that number changes.
 | Key | Does |
 |---|---|
 | <kbd>↑</kbd> <kbd>↓</kbd>, <kbd>j</kbd> <kbd>k</kbd> | Move through the list |
-| <kbd>1</kbd>–<kbd>9</kbd> then <kbd>Enter</kbd> | Pick an answer option (the digit only moves to it, so a stray key never answers) |
+| <kbd>1</kbd>–<kbd>9</kbd> then <kbd>Enter</kbd> | Pick an answer or a permission choice (the digit only moves to it, so a stray key never answers) |
 | <kbd>Enter</kbd> | Jump to the reply box |
 | <kbd>Shift</kbd>+<kbd>Enter</kbd> | New line in the reply box |
 | <kbd>Esc</kbd> | Leave the reply box |

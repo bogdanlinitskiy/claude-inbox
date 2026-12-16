@@ -24,11 +24,14 @@ function renderReply(s) {
   }
 }
 
+// deciding: the session waits on a choice. The actions would only type into it, so they step aside until then.
+const deciding = s => ['trust', 'question', 'permission'].includes(s.state.kind);
+
 // composer is the one object at the foot of the panel: what you type, the actions that type for you, and the
 // controls that send it. They belong together because they all put text into the same session. A state with
 // nothing to type in gets the actions alone, in the same place, without the box that would promise a field.
 function composer(s, field = '', controls = '') {
-  const bar = actionBarHtml(s);
+  const bar = deciding(s) ? '' : actionBarHtml(s);
   if (!bar && !field) return '';
   const send = controls ? `<div class="composer-send">${controls}</div>` : '';
   return `<div class="composer${field ? '' : ' bare'}">${field}<div class="composer-foot">${bar}${send}</div></div>`;
@@ -61,7 +64,7 @@ let askOf = null;
 function ask(kindClass, label, body) {
   const [who, ...rest] = String(label).split(' · ');
   const tag = rest.join(' · ');
-  const ago = askOf ? `<span class="ago">${esc(SINCE_LABEL[askOf.state.kind] || 'waiting')} ${since(askOf.state.changedAt)}</span>` : '';
+  const ago = askOf ? `<span class="ago">${esc(sinceWord(askOf))} ${since(askOf.state.changedAt)}</span>` : '';
   const tool = tag ? `<span class="tool">${esc(tag)}</span>` : '';
   return `<div class="ask ${kindClass}"><div class="ask-head"><span class="who">${esc(who)}</span>${tool}${ago}</div>${body}</div>`;
 }
@@ -75,7 +78,67 @@ function locked(s) {
 const off = s => (locked(s) ? ' disabled' : '');
 
 function optionButtons(s, options) {
-  return `<div class="opts">${options.map((o, i) => `<button type="button" class="opt" data-opt="${i}"${off(s)}><kbd>${i + 1}</kbd>${esc(o.label)}${o.description ? `<span class="note">${esc(o.description)}</span>` : ''}</button>`).join('')}</div>`;
+  return `<div class="opts">${options.map((o, i) => optHtml(s, `data-opt="${i}"`, o.label, { n: i + 1, note: o.description })).join('')}</div>`;
+}
+
+function optHtml(s, attr, label, { n = 0, note = '', cls = '', title = '' } = {}) {
+  return `<button type="button" class="opt${cls ? ` ${cls}` : ''}" ${attr}${title ? ` title="${esc(title)}"` : ''}${off(s)}>${n ? `<kbd>${n}</kbd>` : ''}<span>${esc(label)}</span>${note ? `<span class="note">${esc(note)}</span>` : ''}</button>`;
+}
+
+const upperFirst = t => t.charAt(0).toUpperCase() + t.slice(1);
+
+// choiceWords says an entry of Claude Code's permission menu as a button does: "Yes" is Allow once, "Yes, and
+// always allow access to /tmp from this project" is Always allow access to /tmp, with where it holds as the note.
+// An entry it does not know stays as Claude Code wrote it.
+function choiceWords(raw) {
+  const [said, ...rest] = raw.split(' \u00b7 ');
+  const notes = rest.length ? [upperFirst(rest.join(' \u00b7 '))] : [];
+  if (said === 'Yes') return { label: 'Allow once', note: notes[0] };
+  if (said === 'No') return { label: 'Deny', note: notes[0] };
+  let label = said.replace(/^Yes, (and )?/, '');
+  if (label === said) return { label, note: notes[0] };
+  const where = label.match(/ (?:from|in|for) (this (?:project|session))$/);
+  if (where) {
+    label = label.slice(0, where.index);
+    notes.unshift(`In ${where[1]}`);
+  }
+  return { label: /^(always|allow|don)/.test(label) ? upperFirst(label) : `Allow and ${label}`, note: notes.join('. ') };
+}
+
+// permissionOptions are the entries of the menu on the screen. Until they were read there are Allow and Deny.
+function permissionOptions(s) {
+  const choices = s.state.choices || [];
+  if (!choices.length) {
+    return `<div class="opts">${optHtml(s, 'data-allow="true"', 'Allow once', { cls: 'yes' })}${optHtml(s, 'data-allow="false"', 'Deny', { cls: 'no' })}</div>`;
+  }
+  return `<div class="opts read">${choices.map((c, i) => {
+    const { label, note } = choiceWords(c.label);
+    const cls = /^No(,|$)/.test(c.label) ? 'no' : i === 0 ? 'yes' : '';
+    return optHtml(s, `data-opt="${i}"`, label, { n: i + 1, note, cls, title: c.label });
+  }).join('')}</div>`;
+}
+
+const WARN_ICON = '<svg width="17" height="17" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2.2 16.4 15H1.6L9 2.2Z"/><path d="M9 7v3.6M9 12.8v.1"/></svg>';
+
+// warningHtml is what Claude Code itself warns about, in its words. On the trust screen the items are the
+// permissions the folder gives; next to a command they are sentences.
+function warningHtml(st) {
+  const w = st.warning;
+  if (!w) return '';
+  const trust = st.kind === 'trust';
+  const items = (w.items || []).map(i => `<li>${trust ? `<code>${esc(i)}</code>` : esc(i)}</li>`).join('');
+  return `<div class="heads-up">${WARN_ICON}<div><strong>${esc(w.text)}</strong>${trust ? '<span>These apply without asking you.</span>' : ''}${items ? `<ul>${items}</ul>` : ''}</div></div>`;
+}
+
+// reviewButton takes a finished turn out of Needs you without sending Claude anything.
+const reviewButton = s => (needs(s) && s.state.kind === 'done'
+  ? '<button type="button" class="btn" data-act="review" title="Move it to Done without answering">Mark as done</button>' : '');
+
+// failedHtml says why a turn stopped, until you mark it as done.
+function failedHtml(s) {
+  const st = s.state;
+  if (!st.failed || st.reviewed) return '';
+  return ask('k-done failed', 'Stopped with an error', `<p class="ask-text">${esc(st.lastMessage || '(no message)')}</p><div class="ask-acts">${reviewButton(s)}</div>`);
 }
 
 // viewOnlyHtml shows what a session outside tmux waits on; the app cannot type into it.
@@ -96,7 +159,7 @@ function viewOnlyHtml(s) {
     case 'unknown':
       return ask('k-unknown', 'Check the session', `<p class="ask-text">The session waits on something the app does not recognize.</p>${note}`);
     case 'done':
-      return ask(`k-done${st.failed ? ' failed' : ''}`, st.failed ? 'Stopped with an error' : 'Finished', `<p class="ask-text">${esc(st.lastMessage || '(no message)')}</p>${note}`);
+      return ask(`k-done${st.failed ? ' failed' : ''}`, st.failed ? 'Stopped with an error' : 'Finished', `<p class="ask-text">${esc(st.lastMessage || '(no message)')}</p>${note}<div class="ask-acts">${reviewButton(s)}</div>`);
     default:
       return note;
   }
@@ -123,14 +186,13 @@ function replyHtml(s) {
     case 'permission': {
       const p = st.permission || {};
       return ask('k-permission', `Permission needed · ${p.tool || ''}`,
-        `${p.description ? `<p class="ask-text">${esc(p.description)}</p>` : ''}<pre class="cmd">${esc(p.detail)}</pre>
-         <div class="opts"><button type="button" class="opt" data-allow="true"${off(s)}>Allow</button><button type="button" class="opt" data-allow="false"${off(s)}>Deny</button></div>`)
+        `${p.description ? `<p class="ask-text">${esc(p.description)}</p>` : ''}<pre class="cmd">${esc(p.detail)}</pre>${warningHtml(st)}${permissionOptions(s)}`)
         + delivery + sendForm(s, 'Or deny and tell it what to do instead…', false);
     }
     case 'trust':
       return ask('k-trust', 'Trust this folder?',
-        `<p class="ask-text">Claude Code has not worked in ${esc(s.dir)} before and asks whether to trust it. It can read, edit and run files there.</p>
-         <div class="opts"><button type="button" class="opt" data-trust="true"${off(s)}>Trust this folder</button><button type="button" class="opt" data-trust="false"${off(s)}>Don't trust (Claude exits)</button></div>`) + delivery + composer(s);
+        `<p class="ask-text">Claude Code has not worked in ${esc(s.dir)} before. If you trust it, Claude can read, edit and run files there.</p>
+         ${warningHtml(st)}<div class="opts">${optHtml(s, 'data-trust="true"', 'Trust this folder', { cls: 'yes' })}${optHtml(s, 'data-trust="false"', "Don't trust", { cls: 'no', note: 'Claude exits' })}</div>`) + delivery + composer(s);
     case 'unknown':
       return ask('k-unknown', 'Check the terminal', '<p class="ask-text">The session waits on something the app does not recognize. Answer it in the Terminal tab.</p>') + composer(s);
     case 'working':
@@ -140,7 +202,7 @@ function replyHtml(s) {
       }
       return delivery + sendForm(s, 'Message this session. It reads it after the current step.', true);
     case 'done':
-      return pointsHtml(s) + delivery + sendForm(s, 'Ask for something else…', false);
+      return failedHtml(s) + pointsHtml(s) + delivery + sendForm(s, 'Ask for something else…', false);
     case 'idle':
       return delivery + sendForm(s, 'Type a prompt…', false);
     default:
@@ -211,7 +273,9 @@ function submitText(s, text) {
 }
 
 function pickOption(s, i) {
-  if (!s.inTmux || s.state.kind !== 'question' || !s.state.canAnswer || !s.state.questions[0].options[i]) return;
+  const st = s.state;
+  const offered = st.kind === 'permission' ? st.choices : st.kind === 'question' && st.canAnswer ? st.questions[0].options : null;
+  if (!s.inTmux || !offered?.[i]) return;
   sendAnswer(s, { option: i });
 }
 
@@ -235,7 +299,7 @@ function pointsReply(s) {
 
 function pointsHtml(s) {
   const points = s.state.points || [];
-  if (!points.length || !s.inTmux) return '';
+  if (!points.length || !s.inTmux || s.state.reviewed || s.state.failed) return '';
   const rows = points.map(p => {
     const a = pointAnswer(s, p.n);
     const seg = POINT_ANSWERS.map(v => `<button type="button" data-point="${p.n}" data-answer="${v}" aria-pressed="${a.v === v}">${v[0].toUpperCase()}${v.slice(1)}</button>`).join('');
@@ -246,7 +310,7 @@ function pointsHtml(s) {
   const text = pointsReply(s);
   return ask('k-points', `Answer by points · ${points.length} questions`, `<div class="points">${rows}</div>
     <div class="points-foot"><pre class="points-preview" id="points-preview">${esc(text || 'Answer a point; the reply is written here.')}</pre>
-    <button type="button" class="btn primary" data-act="send-points"${text ? '' : ' disabled'}>Send answers</button></div>`);
+    ${reviewButton(s)}<button type="button" class="btn primary" data-act="send-points"${text ? '' : ' disabled'}>Send answers</button></div>`);
 }
 
 function setPointAnswer(s, n, change) {

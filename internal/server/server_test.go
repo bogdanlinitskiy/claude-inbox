@@ -135,6 +135,14 @@ func (f *fakeSessions) Interrupt(_ context.Context, id string) (session.Info, er
 	return f.Get(id)
 }
 
+func (f *fakeSessions) Review(id string, seq int) (session.Info, error) {
+	info, err := f.Get(id)
+	if err == nil && seq != info.State.Seq {
+		return session.Info{}, session.ErrStale
+	}
+	return info, err
+}
+
 func (f *fakeSessions) Conversations() ([]session.Conversation, error) {
 	return f.conversations, nil
 }
@@ -627,6 +635,15 @@ func TestPin(t *testing.T) {
 	var info session.Info
 	require.NoError(t, json.Unmarshal(unpin.Body.Bytes(), &info))
 	assert.Equal(t, sessionID, info.ID)
+}
+
+func TestReview(t *testing.T) {
+	f := newFixture()
+	path := "/api/session/" + sessionID + "/review"
+
+	assert.Equal(t, http.StatusOK, f.do(request(http.MethodPost, path, `{"seq":4}`)).Code)
+	assert.Equal(t, http.StatusConflict, f.do(request(http.MethodPost, path, `{"seq":3}`)).Code)
+	assert.Equal(t, http.StatusNotFound, f.do(request(http.MethodPost, "/api/session/zzzz9999/review", `{"seq":4}`)).Code)
 }
 
 func TestPinUnknownSession(t *testing.T) {

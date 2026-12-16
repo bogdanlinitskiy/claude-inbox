@@ -1,6 +1,7 @@
 package answer
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
@@ -78,7 +79,7 @@ func ParseMenu(screen string) (Menu, bool) {
 			last, described = i, false
 			continue
 		}
-		if separatorLine.MatchString(line) {
+		if separatorLine.MatchString(line) || scrollHint.MatchString(line) {
 			described = true
 			continue
 		}
@@ -97,6 +98,25 @@ func ParseMenu(screen string) (Menu, bool) {
 		}
 	}
 	return menu, true
+}
+
+// Choices are the menu's entries as the choices of a permission. Its entries have no descriptions, so a line under
+// one is the rest of an entry too long for the terminal.
+func (m Menu) Choices() []state.Option {
+	choices := make([]state.Option, len(m.Options))
+	for i, o := range m.Options {
+		choices[i] = state.Option{Label: strings.TrimSpace(o.Label + " " + o.Description)}
+	}
+	return choices
+}
+
+// sameChoices reports whether the menu on the screen still offers the choices the user saw. A resized terminal
+// wraps an entry elsewhere, so an entry counts as the same when one starts with the other, spaces aside.
+func sameChoices(seen, now []state.Option) bool {
+	return slices.EqualFunc(seen, now, func(a, b state.Option) bool {
+		x, y := strings.Join(strings.Fields(a.Label), ""), strings.Join(strings.Fields(b.Label), "")
+		return strings.HasPrefix(x, y) || strings.HasPrefix(y, x)
+	})
 }
 
 func entryNumber(line string) (int, bool) {
