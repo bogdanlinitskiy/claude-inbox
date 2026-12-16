@@ -5,183 +5,93 @@
     overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
   }
 
-  /* ---------- Top bar ---------- */
+  /* ---------- Notices ---------- */
 
-  .top { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 18px; }
-
-  .brand {
-    display: flex; align-items: center; gap: 9px;
-    font: 700 var(--t-lg) var(--font-mono); letter-spacing: -0.03em;
+  .notices p {
+    margin: 0; padding: 9px 20px; border-bottom: 1px solid var(--line);
+    background: color-mix(in oklab, var(--fail) 12%, var(--bg)); color: var(--fail); font-weight: 600; font-size: var(--t-sm);
   }
-  .brand svg { flex: none; }
-  .brand .m-ink { fill: var(--accent); }
-  .brand .m-faint { fill: var(--deco); }
-  .brand .m-wait { fill: var(--wait); }
-
-  /* Filters. Selection is a surface step; the colour goes to counts that are not zero, so the bar itself
-     reports the state of the board. */
-  .filters { display: flex; flex-wrap: wrap; gap: 3px; }
-
-  .filter {
-    --tone: var(--faint);
-    display: inline-flex; align-items: center; gap: 7px;
-    height: 30px; padding: 0 11px;
-    border: 1px solid transparent; border-radius: var(--r-control);
-    background: transparent; color: var(--muted);
-    font: 600 var(--t-md) var(--font-ui);
-    transition: background-color 120ms ease, color 120ms ease;
-
-    &:hover { background: var(--surface-2); color: var(--fg); }
-
-    & b {
-      font: 600 var(--t-xs) var(--font-mono); font-variant-numeric: tabular-nums;
-      color: var(--faint);
-    }
-
-    &[aria-pressed="true"] {
-      background: var(--surface-3); color: var(--fg); border-color: var(--line-2);
-      & b { color: var(--fg); }
-    }
-
-    /* .has is set by renderCounts when the count is above zero. */
-    &.has {
-      & b { color: var(--tone); }
-      &::before {
-        content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--tone); margin-right: -1px;
-      }
-    }
-  }
-  .filter.f-needs { --tone: var(--wait); }
-  .filter.f-working { --tone: var(--work); }
-  .filter.f-done { --tone: var(--done); }
-  .filter.f-needs.has { color: var(--fg); }
-  .filter.f-needs.has::before { box-shadow: 0 0 8px var(--wait); }
-
-  .top-actions { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+  #connection:not(.down) { display: none; }
 
   /* ---------- Buttons ---------- */
 
   .btn {
-    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-    height: 32px; padding: 0 12px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 34px; padding: 0 13px;
     border: 1px solid var(--line-2); border-radius: var(--r-control);
-    background: var(--surface-2); color: var(--fg);
-    font: 600 var(--t-md) var(--font-ui); white-space: nowrap;
-    box-shadow: var(--lift-1);
-    transition: background-color 120ms ease, border-color 120ms ease;
+    background: none; color: var(--fg);
+    font: 600 14px var(--font-ui); white-space: nowrap; text-decoration: none;
+    transition: background-color 120ms ease, color 120ms ease;
 
     /* :where() keeps this hover below every variant's own background, so it never greys out a primary or armed
        button and leaves their label unreadable. */
     &:where(:hover:not(:disabled)) { background: var(--surface-3); }
     &.primary {
       background: var(--accent); color: var(--accent-ink); border-color: transparent;
-      box-shadow: 0 6px 18px -8px var(--accent);
-      &:hover:not(:disabled) {
-        background: color-mix(in oklab, var(--accent) 82%, white);
-        box-shadow: 0 8px 22px -8px var(--accent);
-      }
-      /* The accent marks the one button that is ready to press, so a button that is not has none. */
-      &:disabled { background: var(--surface-3); color: var(--fg); border-color: var(--line-2); box-shadow: none; }
+      &:hover:not(:disabled) { background: color-mix(in oklab, var(--accent) 86%, var(--bg)); }
+      /* The fill marks the one button that is ready to press, so a button that is not has none. */
+      &:disabled { background: var(--surface-3); color: var(--muted); opacity: 1; }
     }
+    &.quiet { border-color: transparent; color: var(--muted); &:hover { color: var(--fg); } }
+    &.icon { width: 34px; padding: 0; }
     &.danger {
-      color: var(--fail); background: transparent;
-      border-color: color-mix(in oklab, var(--fail) 35%, transparent);
+      color: var(--fail);
       &:hover:not(:disabled) { background: color-mix(in oklab, var(--fail) 12%, transparent); }
     }
     &.armed {
       background: color-mix(in oklab, var(--fail) 16%, transparent); border-color: var(--fail); color: var(--fail);
-      &:hover:not(:disabled) { background: color-mix(in oklab, var(--fail) 26%, transparent); }
+      &:hover:not(:disabled) { background: color-mix(in oklab, var(--fail) 24%, transparent); }
     }
-    &.small { height: 26px; padding: 0 9px; font-size: var(--t-sm); }
-    &[aria-pressed="false"] { color: var(--muted); background: transparent; border-color: transparent; }
-    &[aria-pressed="false"]:hover { background: var(--surface-2); color: var(--fg); }
-  }
-  a.btn { color: inherit; text-decoration: none; }
-
-  .keys-btn { width: 32px; padding: 0; }
-  .theme-btn { min-width: 58px; }
-
-  /* The ambient settings as one control. Inside it a button gives up its own box - the cluster draws the
-     border once - so the top bar reads as a settings group and one action, not six equal rectangles.
-     An off toggle stays quiet; an on one lifts to the pressed surface, which is what carries on/off now that
-     the labels no longer spell it. */
-  .cluster {
-    display: flex; align-items: center;
-    border: 1px solid var(--line-2); border-radius: var(--r-control);
-    background: var(--surface-2); box-shadow: var(--lift-1); overflow: clip;
-
-    & .btn {
-      border: 0; border-radius: 0; background: none; box-shadow: none;
-      height: 30px; color: var(--muted); font-size: var(--t-sm);
-      &:where(:hover) { background: var(--surface-3); color: var(--fg); }
-      &[aria-pressed="true"] { background: var(--surface-3); color: var(--fg); }
-      &[aria-pressed="false"] { background: none; color: var(--muted); }
-      &[aria-pressed="false"]:hover { background: var(--surface-3); color: var(--fg); }
-    }
-    & .btn + .btn { border-left: 1px solid var(--line); }
-    & .keys-btn { width: 30px; }
-    & .theme-btn { min-width: 52px; }
+    &.small { min-height: 29px; padding: 0 10px; font-size: var(--t-sm); }
+    &[aria-pressed="true"] { background: var(--surface-3); color: var(--fg); }
   }
 
-  .keys {
-    margin: 0; inset: 56px 16px auto auto;
-    padding: var(--s3); border: 1px solid var(--line-2); border-radius: var(--r-panel);
-    background: var(--surface-1); color: var(--muted); font-size: var(--t-sm);
-    box-shadow: var(--pop-shadow);
-
-    &:popover-open { display: flex; flex-direction: column; gap: var(--s2); }
-    & span { display: inline-flex; align-items: center; gap: var(--s1); }
-  }
-
-  #connection {
-    align-self: center; font: 500 var(--t-xs) var(--font-mono); color: var(--faint);
-    &:empty { display: none; }
-    &.down { color: var(--fail); font-weight: 600; }
-  }
-
-  .banner {
-    border-radius: var(--r-panel); padding: 10px 14px;
-    background: color-mix(in oklab, var(--fail) 12%, var(--surface-1));
-    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--fail) 40%, transparent);
-    color: var(--fail); font-weight: 500;
-  }
-
-  /* ---------- State pills ---------- */
+  /* ---------- State in words ---------- */
 
   .state {
-    --tone: var(--faint);
-    display: inline-flex; align-items: center; gap: 6px;
-    height: 20px; padding: 0 8px 0 7px;
-    border-radius: var(--r-pill);
-    background: color-mix(in oklab, var(--tone) 14%, transparent);
-    color: var(--tone);
-    font: 600 var(--t-xs) var(--font-ui); white-space: nowrap;
-    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--tone) 28%, transparent);
-
-    &::before { content: ""; width: 8px; height: 8px; flex: none; border-radius: 50%; background: currentColor; }
+    --tone: var(--muted);
+    display: inline-flex; align-items: center; gap: 6px; flex: none;
+    color: var(--tone); font: 600 14px var(--font-ui); white-space: nowrap;
   }
-  .s-wait { --tone: var(--wait); &::before { animation: beat 2s ease-in-out infinite; } }
-  .s-fail { --tone: var(--fail); &::before { animation: beat 2s ease-in-out infinite; } }
-  .s-work {
-    --tone: var(--work);
-    &::before {
-      background: none; border: 1.5px solid currentColor; border-right-color: transparent;
-      animation: spin 0.9s linear infinite;
-    }
-  }
-  /* Drawn, not typed: a ✓ is outside every subset the app embeds, so it would come from whatever the
-     machine happens to have. Two borders on a rotated box need no glyph at all. */
-  .s-done {
-    --tone: var(--done);
-    &::before {
-      content: ""; width: 4px; height: 7.5px; background: none; border-radius: 0;
-      border: solid currentColor; border-width: 0 1.6px 1.6px 0;
-      rotate: 45deg; translate: 0 -1px;
-    }
-  }
-  .s-idle, .s-ended { background: var(--surface-2); color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); }
-  .s-ended { opacity: 0.75; }
-
+  .s-wait { --tone: var(--wait); }
+  .s-fail { --tone: var(--fail); }
+  .s-work { --tone: var(--work); }
+  .s-done { --tone: var(--done); }
+  .s-work .ico, .spin { animation: spin 1.1s linear infinite; }
   @keyframes spin { to { rotate: 360deg; } }
-  @keyframes beat { 50% { opacity: 0.3; scale: 0.72; } }
+
+  /* ---------- Menus ---------- */
+
+  .menu {
+    margin: 0; inset: auto; min-width: 216px; padding: 5px;
+    border: 1px solid var(--line-2); border-radius: var(--r-panel);
+    background: var(--surface-1); color: var(--fg); box-shadow: var(--pop-shadow);
+
+    &:popover-open { display: grid; }
+    & button {
+      display: flex; align-items: center; justify-content: space-between; gap: 18px;
+      min-height: 36px; padding: 0 10px; border: 0; border-radius: var(--r-control);
+      background: none; text-align: left; font: 500 14.5px var(--font-ui);
+      &:hover { background: var(--surface-3); }
+      &:focus-visible { outline-offset: -2px; }
+      &.danger { color: var(--fail); }
+      &.armed { background: color-mix(in oklab, var(--fail) 16%, transparent); }
+    }
+    & .val { color: var(--muted); }
+    & hr { width: 100%; margin: 5px 0; border: 0; border-top: 1px solid var(--line); }
+    & p { margin: 0; padding: 4px 10px 6px; max-width: 300px; font-size: var(--t-sm); color: var(--muted); overflow-wrap: anywhere; }
+  }
+  #settings { left: calc(10px + env(safe-area-inset-left, 0px)); bottom: 56px; }
+
+  .keys {
+    max-height: 90vh; overflow: auto; padding: 18px 20px 20px;
+    border: 1px solid var(--line-2); border-radius: var(--r-panel);
+    background: var(--surface-1); color: var(--fg); box-shadow: var(--pop-shadow);
+
+    & h3 { margin: 0 0 14px; font: 650 var(--t-lg) var(--font-ui); }
+    & dl { display: grid; grid-template-columns: auto auto; gap: 9px 22px; margin: 0; font-size: 14px; align-items: center; }
+    & dt { color: var(--muted); }
+    & dd { margin: 0; }
+    & [hidden] + dd { display: none; }
+  }
 }

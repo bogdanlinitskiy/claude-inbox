@@ -120,7 +120,7 @@ function openMenu(list, anchor, only) {
   const s = sessions.get(selectedId);
   if (!s || !anchor) return;
   // By selector, not element: the header and the bar are redrawn while the menu is open.
-  const anchorSel = only !== undefined ? `[data-action="${only}"]` : list === PRIMARY ? '[data-act="more-actions"]' : '[data-act="actions"]';
+  const anchorSel = only !== undefined ? `[data-action="${only}"]` : list === PRIMARY ? '[data-act="more-actions"]' : '#open-session-menu';
   menu = { list, sessionId: s.id, query: '', sel: 0, inputIndex: only ?? null, inputValue: '', only, anchorSel };
   const box = $('#act-menu');
   const search = only === undefined
@@ -229,28 +229,34 @@ async function loadPulls(s) {
   if (menu === m) renderMenuItems();
 }
 
-// actByKey acts with the action whose key is key, primary first; one with an input opens its field instead.
+// actByKey acts with the action whose key is key, primary first.
 function actByKey(key) {
   const s = sessions.get(selectedId);
   if (!s) return false;
   for (const list of [PRIMARY, SECONDARY]) {
     const i = actionsOf(list).findIndex(a => a.key === key);
     if (i < 0) continue;
-    if (!actionsOf(list)[i].input) {
-      activate(s, list, i);
-      return true;
-    }
-    // A chip that does not fit is behind "+N more", which is then shown.
-    const chip = list === PRIMARY && document.querySelector(`#act-bar [data-action="${i}"]:not([hidden])`);
-    if (chip) {
-      openMenu(PRIMARY, chip, i);
-    } else {
-      openMenu(list, document.querySelector(list === PRIMARY ? '[data-act="more-actions"]' : '[data-act="actions"]'));
-      if (menu) pickInMenu(i);
-    }
+    runAction(s, list, i);
     return true;
   }
   return false;
+}
+
+// runAction acts with an action that was picked away from its own button. One with an input opens its field, and one
+// that asks first asks in the menu when its button is not on screen.
+function runAction(s, list, i) {
+  const a = actionsOf(list)[i];
+  const chip = list === PRIMARY && document.querySelector(`#act-bar [data-action="${i}"]:not([hidden])`);
+  const asks = a.confirm && !chip && armedAction !== actionKey(s, list, i);
+  if (!a.input && !asks) {
+    activate(s, list, i);
+  } else if (chip) {
+    openMenu(PRIMARY, chip, i);
+  } else {
+    // A chip that does not fit is behind "+N more", which is then shown.
+    openMenu(list, document.querySelector(list === PRIMARY ? '[data-act="more-actions"]' : '#open-session-menu'));
+    if (menu) pickInMenu(i);
+  }
 }
 
 function pickInMenu(i) {
@@ -330,7 +336,7 @@ actMenu.addEventListener('click', e => {
 });
 
 document.addEventListener('mousedown', e => {
-  if (menu && !actMenu.contains(e.target) && !e.target.closest('[data-act="actions"], [data-act="more-actions"], [data-action]')) closeMenu();
+  if (menu && !actMenu.contains(e.target) && !e.target.closest('[data-act="more-actions"], [data-action]')) closeMenu();
 });
 
 addEventListener('resize', placeMenu);

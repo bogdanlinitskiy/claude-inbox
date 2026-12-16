@@ -1,16 +1,9 @@
 @layer layout {
-  .app {
-    height: 100%;
-    display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: var(--s3);
-    padding-block: var(--s3);
-    padding-left: max(16px, env(safe-area-inset-left, 0px));
-    padding-right: max(16px, env(safe-area-inset-right, 0px));
-  }
+  /* Clipped, and what positioned text for screen readers measures from, so it never makes the page itself scroll. */
+  .app { position: relative; overflow: clip; height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); }
 
-  /* Rows are pinned: a hidden banner leaves the grid, and the main area would slide into its content row. */
   .main {
-    grid-row: 3;
-    display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
-    gap: var(--s3); min-height: 0;
+    display: grid; grid-template-columns: minmax(270px, 350px) minmax(0, 1fr); min-height: 0;
+    padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px);
   }
 }

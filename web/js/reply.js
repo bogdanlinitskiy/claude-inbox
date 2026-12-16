@@ -38,13 +38,13 @@ function composer(s, field = '', controls = '') {
 }
 
 // A free-text answer to a question goes into a one-line field on Claude's screen, so it cannot take line breaks.
-// Interrupt comes before Send in the markup as it does on screen, so reading order and tab order agree.
+// Stop comes before Send in the markup as it does on screen, so reading order and tab order agree.
 function sendForm(s, placeholder, withInterrupt, multiline = true) {
   // A screenshot's path goes on a line of its own, which a one-line answer field cannot take.
   const shot = multiline && pageConfig.screenshots;
   const field = `${shot ? shotHtml(s) : ''}<label class="sr" for="reply-input">Reply to this session</label>
     <textarea id="reply-input" rows="1" ${multiline ? '' : 'data-single-line'} placeholder="${esc(placeholder)}"></textarea>`;
-  const controls = `${shot ? `<button class="btn" type="button" data-act="screenshot" title="Attach the newest screenshot" aria-keyshortcuts="Alt+${SCREENSHOT_KEY.toUpperCase()}">Screenshot<kbd class="act-key" aria-hidden="true">Alt ${SCREENSHOT_KEY.toUpperCase()}</kbd></button>` : ''}${withInterrupt ? '<button class="btn" type="button" data-act="interrupt">Interrupt</button>' : ''}<button class="btn primary" type="submit">Send</button>`;
+  const controls = `${shot ? `<button class="btn" type="button" data-act="screenshot" title="Attach the newest screenshot" aria-keyshortcuts="Alt+${SCREENSHOT_KEY.toUpperCase()}">Screenshot<kbd class="act-key" aria-hidden="true">Alt ${SCREENSHOT_KEY.toUpperCase()}</kbd></button>` : ''}${withInterrupt ? '<button class="btn" type="button" data-act="interrupt">Stop</button>' : ''}<button class="btn primary" type="submit">Send</button>`;
   return `<form class="send" id="send-form" autocomplete="off">${composer(s, field, controls)}</form>`;
 }
 
@@ -55,19 +55,14 @@ function deliveryHtml(s) {
   return '';
 }
 
-// The ask header reads as a sentence: who is asking, then the tool as a quiet mono tag, then how long it
-// has been waiting — the first thing you want when you come back to the screen. askOf is the session the
-// panel is being built for; replyHtml and viewOnlyHtml set it, so every ask() gets the elapsed label
-// without threading it through a dozen call sites.
-let askOf = null;
-
-function ask(kindClass, label, body) {
-  const [who, ...rest] = String(label).split(' · ');
-  const tag = rest.join(' · ');
-  const ago = askOf ? `<span class="ago">${esc(sinceWord(askOf))} ${since(askOf.state.changedAt)}</span>` : '';
-  const tool = tag ? `<span class="tool">${esc(tag)}</span>` : '';
-  return `<div class="ask ${kindClass}"><div class="ask-head"><span class="who">${esc(who)}</span>${tool}${ago}</div>${body}</div>`;
+// ask is what the session waits on you for: what it wants in a sentence, a quieter word beside it, and how long it has
+// been waiting, the first thing you want when you come back to the screen.
+function ask(s, kindClass, title, beside, body) {
+  return `<section class="ask ${kindClass}"><div class="ask-head"><span class="who">${esc(title)}</span>${beside ? `<span class="tool">${esc(beside)}</span>` : ''}<span class="ago">${esc(sinceWord(s))} ${since(s.state.changedAt)}</span></div>${body}</section>`;
 }
+
+const permissionTitle = p => (p.tool === 'Bash' ? 'Claude wants to run this command' : `Claude wants to use ${p.tool || 'a tool'}`);
+const OPEN_TERMINAL = '<div class="ask-acts"><button type="button" class="btn" data-act="open-terminal">Open the terminal</button></div>';
 
 // locked: an answer to this state is on its way, or found nothing left to answer; a second click would land in
 // Claude's prompt as text.
@@ -109,16 +104,14 @@ function choiceWords(raw) {
 function permissionOptions(s) {
   const choices = s.state.choices || [];
   if (!choices.length) {
-    return `<div class="opts">${optHtml(s, 'data-allow="true"', 'Allow once', { cls: 'yes' })}${optHtml(s, 'data-allow="false"', 'Deny', { cls: 'no' })}</div>`;
+    return `<div class="opts picks">${optHtml(s, 'data-allow="true"', 'Allow once', { cls: 'yes' })}${optHtml(s, 'data-allow="false"', 'Deny', { cls: 'no' })}</div>`;
   }
-  return `<div class="opts read">${choices.map((c, i) => {
+  return `<div class="opts picks read">${choices.map((c, i) => {
     const { label, note } = choiceWords(c.label);
     const cls = /^No(,|$)/.test(c.label) ? 'no' : i === 0 ? 'yes' : '';
     return optHtml(s, `data-opt="${i}"`, label, { n: i + 1, note, cls, title: c.label });
   }).join('')}</div>`;
 }
-
-const WARN_ICON = '<svg width="17" height="17" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2.2 16.4 15H1.6L9 2.2Z"/><path d="M9 7v3.6M9 12.8v.1"/></svg>';
 
 // warningHtml is what Claude Code itself warns about, in its words. On the trust screen the items are the
 // permissions the folder gives; next to a command they are sentences.
@@ -127,7 +120,7 @@ function warningHtml(st) {
   if (!w) return '';
   const trust = st.kind === 'trust';
   const items = (w.items || []).map(i => `<li>${trust ? `<code>${esc(i)}</code>` : esc(i)}</li>`).join('');
-  return `<div class="heads-up">${WARN_ICON}<div><strong>${esc(w.text)}</strong>${trust ? '<span>These apply without asking you.</span>' : ''}${items ? `<ul>${items}</ul>` : ''}</div></div>`;
+  return `<div class="heads-up">${icon('alert')}<div><strong>${esc(w.text)}</strong>${trust ? '<span>These apply without asking you.</span>' : ''}${items ? `<ul>${items}</ul>` : ''}</div></div>`;
 }
 
 // reviewButton takes a finished turn out of Needs you without sending Claude anything.
@@ -138,35 +131,34 @@ const reviewButton = s => (needs(s) && s.state.kind === 'done'
 function failedHtml(s) {
   const st = s.state;
   if (!st.failed || st.reviewed) return '';
-  return ask('k-done failed', 'Stopped with an error', `<p class="ask-text">${esc(st.lastMessage || '(no message)')}</p><div class="ask-acts">${reviewButton(s)}</div>`);
+  return ask(s, 'failed', 'Claude stopped with an error', '', `<p class="ask-text">${esc(st.lastMessage || '(no message)')}</p><div class="ask-acts">${reviewButton(s)}</div>`);
 }
 
 // viewOnlyHtml shows what a session outside tmux waits on; the app cannot type into it.
 function viewOnlyHtml(s) {
-  askOf = s;
   const st = s.state;
   const note = '<p class="ask-note">This session does not run in tmux, so the app cannot type into it. Answer it where it runs.</p>';
   switch (st.kind) {
     case 'question': {
       const q = st.questions[0];
       const options = `<ol class="opt-list">${q.options.map(o => `<li>${esc(o.label)}${o.description ? `<span class="note">${esc(o.description)}</span>` : ''}</li>`).join('')}</ol>`;
-      return ask('k-question', q.header ? `Claude is asking · ${q.header}` : 'Claude is asking', `<p class="ask-text">${esc(q.question)}</p>${options}${note}`);
+      return ask(s, '', 'Claude is asking', q.header, `<p class="ask-text">${esc(q.question)}</p>${options}${note}`);
     }
     case 'permission': {
       const p = st.permission || {};
-      return ask('k-permission', `Permission needed · ${p.tool || ''}`, `${p.description ? `<p class="ask-text">${esc(p.description)}</p>` : ''}<pre class="cmd">${esc(p.detail)}</pre>${note}`);
+      return ask(s, '', permissionTitle(p), '', `${p.description ? `<p class="ask-text">${esc(p.description)}</p>` : ''}<pre class="cmd">${esc(p.detail)}</pre>${note}`);
     }
     case 'unknown':
-      return ask('k-unknown', 'Check the session', `<p class="ask-text">The session waits on something the app does not recognize.</p>${note}`);
+      return ask(s, 'k-unknown', 'Check the session', '', `<p class="ask-text">The session waits on something the app does not recognize.</p>${note}`);
     case 'done':
-      return ask(`k-done${st.failed ? ' failed' : ''}`, st.failed ? 'Stopped with an error' : 'Finished', `<p class="ask-text">${esc(st.lastMessage || '(no message)')}</p>${note}<div class="ask-acts">${reviewButton(s)}</div>`);
+      if (st.failed && !st.reviewed) return failedHtml(s) + note;
+      return needs(s) ? ask(s, '', `${st.points.length} questions for you`, '', `${note}<div class="ask-acts">${reviewButton(s)}</div>`) : note;
     default:
       return note;
   }
 }
 
 function replyHtml(s) {
-  askOf = s;
   if (!s.inTmux) return viewOnlyHtml(s) + composer(s);
   const st = s.state;
   const delivery = deliveryHtml(s);
@@ -174,37 +166,34 @@ function replyHtml(s) {
     case 'question': {
       const q = st.questions[0];
       if (!st.canAnswer) {
-        return ask('k-unknown', 'Answer in the terminal', `<p class="ask-text">This question has several parts or allows several answers. Answer it in the Terminal tab.</p>`) + delivery + composer(s);
+        return ask(s, 'k-unknown', 'Answer in the terminal', '', `<p class="ask-text">This question has several parts or allows several answers.</p>${OPEN_TERMINAL}`) + delivery + composer(s);
       }
       if (st.fromScreen) {
-        return ask('k-question', 'Claude Code is asking · read from the screen', `<p class="ask-text">${esc(q.question)}</p>${optionButtons(s, q.options)}
-          <p class="ask-note">No hook reported this; the app read it from the terminal. Pick an entry, or answer in the Terminal tab.</p>`) + delivery + composer(s);
+        return ask(s, '', 'Claude Code is asking', 'read from the screen', `<p class="ask-text">${esc(q.question)}</p>${optionButtons(s, q.options)}
+          <p class="ask-note">No hook reported this; the app read it from the terminal. Pick an entry, or answer in the terminal.</p>`) + delivery + composer(s);
       }
-      return ask('k-question', q.header ? `Claude is asking · ${q.header}` : 'Claude is asking', `<p class="ask-text">${esc(q.question)}</p>${optionButtons(s, q.options)}`)
-        + delivery + sendForm(s, 'Or type your own answer…', false, false);
+      return ask(s, '', 'Claude is asking', q.header, `<p class="ask-text">${esc(q.question)}</p>${optionButtons(s, q.options)}`)
+        + delivery + sendForm(s, 'Or type your own answer', false, false);
     }
     case 'permission': {
       const p = st.permission || {};
-      return ask('k-permission', `Permission needed · ${p.tool || ''}`,
+      return ask(s, '', permissionTitle(p), '',
         `${p.description ? `<p class="ask-text">${esc(p.description)}</p>` : ''}<pre class="cmd">${esc(p.detail)}</pre>${warningHtml(st)}${permissionOptions(s)}`)
-        + delivery + sendForm(s, 'Or deny and tell it what to do instead…', false);
+        + delivery + sendForm(s, 'Or deny and say what to do instead', false);
     }
     case 'trust':
-      return ask('k-trust', 'Trust this folder?',
+      return ask(s, '', 'Trust this folder?', '',
         `<p class="ask-text">Claude Code has not worked in ${esc(s.dir)} before. If you trust it, Claude can read, edit and run files there.</p>
-         ${warningHtml(st)}<div class="opts">${optHtml(s, 'data-trust="true"', 'Trust this folder', { cls: 'yes' })}${optHtml(s, 'data-trust="false"', "Don't trust", { cls: 'no', note: 'Claude exits' })}</div>`) + delivery + composer(s);
+         ${warningHtml(st)}<div class="opts picks">${optHtml(s, 'data-trust="true"', 'Trust this folder', { cls: 'yes' })}${optHtml(s, 'data-trust="false"', "Don't trust", { cls: 'no', note: 'Claude exits' })}</div>`) + delivery + composer(s);
     case 'unknown':
-      return ask('k-unknown', 'Check the terminal', '<p class="ask-text">The session waits on something the app does not recognize. Answer it in the Terminal tab.</p>') + composer(s);
+      return ask(s, 'k-unknown', 'Check the terminal', '', `<p class="ask-text">The session waits on something the app does not recognize. Answer it in the terminal.</p>${OPEN_TERMINAL}`) + composer(s);
     case 'working':
-      if (st.stalled) {
-        return ask('k-unknown', 'No activity', `<p class="ask-text">${esc(STALLED_TEXT)}</p>`)
-          + delivery + sendForm(s, 'Message this session. It reads it after the current step.', true);
-      }
-      return delivery + sendForm(s, 'Message this session. It reads it after the current step.', true);
+      return (st.stalled ? ask(s, 'k-unknown', 'No activity', '', `<p class="ask-text">${esc(STALLED_TEXT)}</p>${OPEN_TERMINAL}`) : '')
+        + delivery + sendForm(s, 'Message Claude. It reads this after the current step', true);
     case 'done':
-      return failedHtml(s) + pointsHtml(s) + delivery + sendForm(s, 'Ask for something else…', false);
+      return failedHtml(s) + pointsHtml(s) + delivery + sendForm(s, needs(s) && !st.failed ? 'Or answer in your own words' : 'Message Claude', false);
     case 'idle':
-      return delivery + sendForm(s, 'Type a prompt…', false);
+      return delivery + sendForm(s, 'Message Claude', false);
     default:
       return composer(s);
   }
@@ -308,7 +297,8 @@ function pointsHtml(s) {
       <input class="pt-note" data-point-note="${p.n}" value="${esc(a.note)}" placeholder="Note" aria-label="Note to ${p.n}" autocomplete="off"></div>`;
   }).join('');
   const text = pointsReply(s);
-  return ask('k-points', `Answer by points · ${points.length} questions`, `<div class="points">${rows}</div>
+  // A worker of a group asks its coordinator, not you.
+  return ask(s, needs(s) ? '' : 'k-done', `${points.length} questions${needs(s) ? ' for you' : ''}`, '', `<div class="points">${rows}</div>
     <div class="points-foot"><pre class="points-preview" id="points-preview">${esc(text || 'Answer a point; the reply is written here.')}</pre>
     ${reviewButton(s)}<button type="button" class="btn primary" data-act="send-points"${text ? '' : ' disabled'}>Send answers</button></div>`);
 }

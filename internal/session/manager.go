@@ -576,6 +576,15 @@ func (m *Manager) Preview(claudeSessionID string) (transcript.Preview, error) {
 	return p, err
 }
 
+// Thread reads the last part of a conversation from its transcript, live or past; see transcript.ReadThread.
+func (m *Manager) Thread(claudeSessionID, have string) (transcript.Thread, bool, error) {
+	t, changed, err := transcript.ReadThread(m.cfg.Transcripts, claudeSessionID, have)
+	if errors.Is(err, transcript.ErrNotFound) {
+		return transcript.Thread{}, false, ErrNotFound
+	}
+	return t, changed, err
+}
+
 // ResumeRequest is how a past conversation runs again: Model one of Models and Effort one of Efforts (empty keeps
 // claude's default), Title the page's name for the new session (empty takes the conversation's own).
 type ResumeRequest struct {

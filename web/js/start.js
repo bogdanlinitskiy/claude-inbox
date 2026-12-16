@@ -110,6 +110,6 @@ $('#pane').addEventListener('click', e => {
   const b = e.target.closest('[data-start], [data-resume]');
   if (!b) return;
   if (b.dataset.start === 'more') moreOptions();
-  if (b.dataset.start === 'history') $('.filter[data-filter="history"]').click();
+  if (b.dataset.start === 'history') openHistory(true);
   if (b.dataset.resume && past.has(b.dataset.resume)) resumeConversation(past.get(b.dataset.resume), b);
 });

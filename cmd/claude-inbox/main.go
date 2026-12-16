@@ -326,7 +326,7 @@ func openIDE(command string, logger *slog.Logger) func(ctx context.Context, arg 
 	return openWith(command, logger)
 }
 
-// openPR is nil without gh on PATH, which hides the Diff tab's Open PR.
+// openPR is nil without gh on PATH, which hides the Changes tab's Open PR.
 func openPR() func(ctx context.Context, dir string) (string, error) {
 	if _, err := exec.LookPath("gh"); err != nil {
 		return nil

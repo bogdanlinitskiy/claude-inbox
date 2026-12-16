@@ -46,6 +46,7 @@ type Sessions interface {
 	Conversations() ([]session.Conversation, error)
 	ResumeConversation(ctx context.Context, id string, req session.ResumeRequest) (session.Info, error)
 	Preview(claudeSessionID string) (transcript.Preview, error)
+	Thread(claudeSessionID, have string) (transcript.Thread, bool, error)
 	Rename(id, title string) (session.Info, error)
 	Pin(id string, pinned bool) (session.Info, error)
 	Repos() ([]session.Repo, error)
@@ -60,7 +61,7 @@ type Config struct {
 	Diff     func(ctx context.Context, dir string) (gitdiff.Diff, error)
 	// OpenIDE opens a folder in the IDE; nil when no IDE is set, which hides the page's button.
 	OpenIDE func(ctx context.Context, dir string) error
-	// Commit, Push and OpenPR are the Diff tab's buttons; OpenPR is nil without gh, which hides its button.
+	// Commit, Push and OpenPR are the Changes tab's buttons; OpenPR is nil without gh, which hides its button.
 	Commit func(ctx context.Context, dir, message string, paths []string) (string, error)
 	Push   func(ctx context.Context, dir string) (string, error)
 	OpenPR func(ctx context.Context, dir string) (string, error)
@@ -122,6 +123,7 @@ func New(cfg Config) *Server {
 	api.HandleFunc("GET /api/conversations", s.conversations)
 	api.HandleFunc("POST /api/conversation/{id}/resume", s.resumeConversation)
 	api.HandleFunc("GET /api/conversation/{id}/preview", s.preview)
+	api.HandleFunc("GET /api/conversation/{id}/messages", s.thread)
 	api.HandleFunc("GET /api/repos", s.repos)
 	api.HandleFunc("GET /api/config", s.pageConfig)
 	api.HandleFunc("GET /api/stream", s.stream)

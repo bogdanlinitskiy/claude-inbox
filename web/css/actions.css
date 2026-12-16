@@ -14,7 +14,7 @@
     flex: 1; min-width: 0;
     display: flex; flex-wrap: wrap; align-items: center; gap: 5px;
   }
-  .glyph { font: 600 10px var(--font-mono); color: var(--faint); }
+  .glyph { font: 600 12px var(--font-mono); color: var(--muted); }
 
   .act-bar .chip {
     display: inline-flex; align-items: center; gap: 6px;
@@ -26,7 +26,7 @@
 
     /* The sigil names where the action lands: > is Claude's prompt, $ is the shell. The shell one is tinted,
        because running a command on this machine is the one that deserves a second look. */
-    & .glyph { color: var(--faint); }
+    & .glyph { color: var(--muted); }
     & .glyph.sh { color: var(--info); }
 
     /* Mixed towards the text colour, so the press reads in both themes without a second named surface. */
@@ -42,7 +42,7 @@
     /* The overflow count is structure, not an action: mono, like every other count in the app. It gives up the
        accent to Send, the one control in this panel that should be loud. */
     &.more {
-      font: 550 var(--t-xs) var(--font-mono); font-variant-numeric: tabular-nums;
+      font: 550 var(--t-xs) var(--font-ui); font-variant-numeric: tabular-nums;
       color: var(--muted);
       &:hover:not(:disabled) { color: var(--fg); }
     }
@@ -55,14 +55,14 @@
     box-shadow: var(--pop-shadow), inset 0 0 0 1px var(--line-2);
     display: grid; gap: 2px;
 
-    & .head { padding: var(--s1) 10px 2px; font: 500 var(--t-xs) var(--font-mono); color: var(--faint); }
+    & .head { padding: var(--s1) 10px 2px; font: 500 var(--t-xs) var(--font-ui); color: var(--muted); }
 
     & .search {
       display: flex; align-items: center; gap: 9px; height: 34px; margin: 2px 2px 5px; padding: 0 11px;
       border: 1px solid var(--line-2); border-radius: var(--r-control); background: var(--surface-2);
-      &:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 22%, transparent); }
+      &:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
       & input { flex: 1; min-width: 0; border: 0; background: none; outline: 0; }
-      & .cnt { font: 500 var(--t-xs) var(--font-mono); color: var(--faint); white-space: nowrap; }
+      & .cnt { font: 500 var(--t-xs) var(--font-ui); color: var(--muted); white-space: nowrap; }
     }
 
     & .items { max-height: min(360px, 50vh); overflow: auto; display: grid; gap: 2px; }
@@ -72,10 +72,10 @@
       padding: 7px 10px; border-radius: var(--r-control); cursor: pointer;
 
       &:hover { background: var(--surface-2); }
-      &.hl { background: var(--surface-3); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 40%, transparent); }
-      &.off { opacity: 0.5; cursor: default; }
+      &.hl { background: var(--surface-3);  }
+      &.off { opacity: 0.65; cursor: default; }
       & b { font: 600 var(--t-md) var(--font-ui); min-width: 0; overflow-wrap: anywhere; }
-      & .sub { grid-column: 1; font: 500 var(--t-xs) var(--font-mono); color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      & .sub { grid-column: 1; font: 500 var(--t-xs) var(--font-ui); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       & .side { grid-row: 1 / span 2; grid-column: 2; align-self: center; display: flex; gap: 7px; align-items: center; }
       & .why { grid-column: 1 / -1; font: 500 var(--t-xs) var(--font-ui); color: var(--wait); }
       & .inp {
@@ -83,16 +83,16 @@
         & input {
           flex: 1; min-width: 0; height: 28px; padding: 0 var(--s2);
           border: 1px solid var(--accent); border-radius: var(--r-control);
-          background: var(--surface-2); font: 500 12.5px var(--font-mono);
-          &:focus { outline: 0; box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 22%, transparent); }
+          background: var(--surface-2); font: 500 12.5px var(--font-ui);
+          &:focus { outline: 0; box-shadow: 0 0 0 1px var(--accent); }
         }
       }
     }
 
-    & .none { padding: var(--s3) 10px; color: var(--faint); }
+    & .none { padding: var(--s3) 10px; color: var(--muted); }
     & .foot {
       border-top: 1px solid var(--line); margin-top: var(--s1); padding: 7px 10px 4px;
-      font: 500 var(--t-xs) var(--font-mono); color: var(--faint);
+      font: 500 var(--t-xs) var(--font-ui); color: var(--muted);
       display: flex; gap: 12px; flex-wrap: wrap; align-items: center;
     }
   }
@@ -100,28 +100,28 @@
   /* An action's Alt key, quiet: it is a hint for the keyboard, not a second label. */
   .act-key {
     margin-left: 2px; padding: 0 4px; min-width: 0; box-shadow: none;
-    font: 600 10px var(--font-mono); color: var(--faint); background: var(--surface-2); border-radius: 4px;
+    font: 600 12px var(--font-ui); color: var(--muted); background: var(--surface-2); border-radius: 4px;
   }
 
   /* What an action's input offers to pick, under its field. */
   .act-menu .suggest {
     grid-column: 1 / -1; display: grid; gap: 3px; margin-top: 6px; max-height: 220px; overflow: auto;
-    &.muted { font: 500 var(--t-xs) var(--font-ui); color: var(--faint); }
+    &.muted { font: 500 var(--t-xs) var(--font-ui); color: var(--muted); }
     & .pick-pr {
       display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center;
       padding: 5px 8px; border: 0; border-radius: var(--r-control); text-align: left;
       background: var(--surface-2); color: var(--fg); font: 500 var(--t-sm) var(--font-ui);
       &:hover { background: var(--surface-3); }
-      & b { font: 600 var(--t-xs) var(--font-mono); }
+      & b { font: 600 var(--t-xs) var(--font-ui); }
       & .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      & .st { font: 600 10.5px var(--font-mono); color: var(--muted); }
+      & .st { font: 600 12px var(--font-ui); color: var(--muted); }
       & .st-open { color: var(--done); }
       & .st-merged { color: var(--accent); }
     }
   }
 
   .kind {
-    font: 600 10.5px var(--font-mono); padding: 2px 7px; border-radius: var(--r-pill);
+    font: 600 12px var(--font-ui); padding: 2px 7px; border-radius: var(--r-pill);
     &.send { color: var(--work); background: color-mix(in oklab, var(--work) 15%, transparent); }
     &.run { color: var(--info); background: color-mix(in oklab, var(--info) 15%, transparent); }
   }

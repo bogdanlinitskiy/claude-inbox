@@ -1,4 +1,4 @@
-// Package gitdiff builds what the Diff tab shows: everything a session changed in its repository since the branch
+// Package gitdiff builds what the Changes tab shows: everything a session changed in its repository since the branch
 // left the default branch, committed or not, including files it created but never added. It also runs the tab's
 // Commit, Push and Open PR (publish.go).
 package gitdiff

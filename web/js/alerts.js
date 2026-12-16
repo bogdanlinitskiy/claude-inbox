@@ -43,7 +43,7 @@ for (const type of ['pointerdown', 'keydown']) {
 function renderSound() {
   const b = $('#sound');
   b.setAttribute('aria-pressed', String(soundOn));
-  b.textContent = 'Sound';
+  $('.val', b).textContent = soundOn ? 'On' : 'Off';
   b.title = soundOn ? 'Sound is on: a short sound when a session starts waiting' : 'Sound is off';
 }
 
@@ -58,7 +58,7 @@ $('#sound').addEventListener('click', () => {
 function renderAlerts() {
   const b = $('#alerts');
   b.setAttribute('aria-pressed', String(alertsOn));
-  b.textContent = 'Alerts';
+  $('.val', b).textContent = alertsOn ? 'On' : 'Off';
   b.title = alertsOn ? 'Alerts are on: a desktop notification when a session starts waiting' : 'Alerts are off';
 }
 

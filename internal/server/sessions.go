@@ -206,6 +206,20 @@ func (s *Server) preview(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, p)
 }
 
+// thread answers what was said and done in a conversation; 204 when the caller's ?have= version is the current one.
+func (s *Server) thread(w http.ResponseWriter, r *http.Request) {
+	t, changed, err := s.cfg.Sessions.Thread(r.PathValue("id"), r.URL.Query().Get("have"))
+	if err != nil {
+		s.sessionError(w, r, err)
+		return
+	}
+	if !changed {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	writeJSON(w, http.StatusOK, t)
+}
+
 func (s *Server) diff(w http.ResponseWriter, r *http.Request) {
 	info, err := s.cfg.Sessions.Get(r.PathValue("id"))
 	if err != nil {

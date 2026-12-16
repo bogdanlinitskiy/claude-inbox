@@ -2,14 +2,14 @@
 
    One token block, not two: every colour is written with light-dark(), and `color-scheme` on :root decides
    which half applies. That means the app follows the operating system by default, and an explicit choice —
-   the top-bar toggle, or a theme posted by an embedding page — wins by setting data-theme.
+   the Settings menu, or a theme posted by an embedding page — wins by setting data-theme.
 
    Colours are in OKLCH: lightness there is perceptual, so the surface steps are evenly spaced to the eye and
    the light theme is a designed palette rather than an inversion of the dark one.
 
-   The rule the palette follows: state colour is the only saturated colour in normal use, because the whole
-   job of this app is to show which session is blocked. --accent is identity, and appears on the mark and on
-   one button per view. The other stylesheets use only the names defined here. */
+   The rule the palette follows: everything is graphite, and the only saturated colour is the state of a session,
+   because the whole job of this app is to show which session is blocked. --accent is the text colour: it marks the
+   one button that is ready to press, and the focus. The other stylesheets use only the names defined here. */
 @import url("../vendor/fonts/fonts.css");
 
 :root {
@@ -19,73 +19,53 @@
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
 
   /* Radius by role: a control is not a panel. */
-  --r-control: 9px; --r-panel: 14px; --r-pill: 999px;
+  --r-control: 7px; --r-panel: 10px; --r-pill: 999px;
 
-  /* Type. Mono is the structural voice of the app — ids, branches, times, paths, counts and the name
-     itself — because this is a window onto tmux. Space Grotesk is gone: faces and files both, so it is off
-     the wire and out of the binary. */
-  --t-xs: 11.5px; --t-sm: 12.8px; --t-md: 13.5px; --t-lg: 15px; --t-xl: 19px; --t-num: 34px;
+  /* The measure of the conversation, the request and the message box, which share one column. */
+  --column: 800px;
+
+  /* Type. Mono is only for code: commands, paths and patches. */
+  --t-xs: 12.5px; --t-sm: 13.5px; --t-md: 15px; --t-lg: 16px; --t-xl: 19px;
   --font-ui: "Plus Jakarta Sans", system-ui, "Ubuntu", sans-serif;
-  --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", "DejaVu Sans Mono", ui-monospace, monospace;
 
-  --nav-wide: 240px; --nav-rail: 68px;
+  /* One ground and two steps above it. Solid, so a tinted row keeps the tint it was given. */
+  --bg:        light-dark(oklch(99%   0.001 250), oklch(19%   0.003 250));
+  --surface-1: var(--bg);
+  --surface-2: light-dark(oklch(96%   0.002 250), oklch(23.5% 0.003 250));
+  --surface-3: light-dark(oklch(91.5% 0.003 250), oklch(29%   0.004 250));
+  --line:      light-dark(oklch(88%   0.003 250), oklch(31%   0.004 250));
+  --line-2:    light-dark(oklch(80%   0.004 250), oklch(39%   0.005 250));
 
-  /* Ground and surfaces: four steps of one violet-leaning ink. Each step is a role.
-     Solid, not stacked translucency, so a tinted row keeps the tint it was given. */
-  --bg:        light-dark(oklch(96.5% 0.008 290), oklch(14.5% 0.018 290));
-  --surface-1: light-dark(oklch(100%  0     0  ), oklch(18%   0.019 290));
-  --surface-2: light-dark(oklch(98%   0.006 290), oklch(21.5% 0.021 290));
-  --surface-3: light-dark(oklch(94.5% 0.012 290), oklch(26%   0.023 290));
-  --line:      light-dark(oklch(30% 0.04 290 / 13%), oklch(100% 0 0 / 10%));
-  --line-2:    light-dark(oklch(30% 0.04 290 / 24%), oklch(100% 0 0 / 17%));
-
-  /* Text. --fg, --muted and --faint are all at least 4.5:1 on --bg and on --surface-1.
-     --deco is for marks that are not text. */
-  --fg:    light-dark(oklch(21% 0.03 290), oklch(96% 0.008 290));
-  --muted: light-dark(oklch(44% 0.03 290), oklch(78% 0.015 290));
-  --faint: light-dark(oklch(54% 0.025 290), oklch(64% 0.018 290));
-  --deco:  light-dark(oklch(30% 0.04 290 / 30%), oklch(100% 0 0 / 22%));
+  /* Text. All three are at least 4.5:1 on every surface. --deco is for marks that are not text. */
+  --fg:    light-dark(oklch(22% 0.004 250), oklch(94% 0.002 250));
+  --muted: light-dark(oklch(44% 0.006 250), oklch(75% 0.005 250));
+  --faint: light-dark(oklch(48% 0.006 250), oklch(70% 0.005 250));
+  --deco:  light-dark(oklch(70% 0.004 250), oklch(48% 0.004 250));
 
   /* State. The four colours the app is really about. */
-  --wait: light-dark(oklch(52% 0.13 70),  oklch(81% 0.15 80));
-  --work: light-dark(oklch(50% 0.12 240), oklch(80% 0.11 225));
-  --done: light-dark(oklch(46% 0.13 155), oklch(79% 0.15 158));
-  --fail: light-dark(oklch(52% 0.19 18),  oklch(72% 0.18 18));
-  --info: light-dark(oklch(48% 0.11 215), oklch(80% 0.1 205));
+  --wait: light-dark(oklch(47% 0.11 65),  oklch(81% 0.13 78));
+  --work: light-dark(oklch(46% 0.12 250), oklch(78% 0.1 240));
+  --done: light-dark(oklch(43% 0.11 152), oklch(78% 0.13 155));
+  --fail: light-dark(oklch(48% 0.18 25),  oklch(75% 0.14 25));
+  --info: light-dark(oklch(45% 0.1 215),  oklch(80% 0.09 205));
+  /* The tints under a row that waits on you or failed, and the same for the row that is open. */
+  --wait-tint:   light-dark(oklch(80% 0.15 85 / 20%), oklch(81% 0.13 78 / 10%));
+  --wait-tint-2: light-dark(oklch(80% 0.15 85 / 42%), oklch(81% 0.13 78 / 22%));
+  --fail-tint:   light-dark(oklch(70% 0.18 22 / 13%), oklch(75% 0.14 25 / 11%));
+  --fail-tint-2: light-dark(oklch(70% 0.18 22 / 28%), oklch(75% 0.14 25 / 24%));
 
-  /* Identity. */
-  --accent:     light-dark(oklch(50% 0.2 340), oklch(74% 0.19 340));
-  --accent-ink: light-dark(oklch(99% 0 0),     oklch(16% 0.02 340));
-
-  /* Power tiers, shared by the model and effort pickers: one ramp from the identity's warm magenta to a cool
-     violet, so more power reads as warmer. It stays inside 270–350, clear of the state hues, which keep their
-     meaning. Every step is text, at 4.5:1 or more on --surface-2. */
-  --tier-1: light-dark(oklch(50% 0.2 352),  oklch(75% 0.18 352));
-  --tier-2: light-dark(oklch(49% 0.19 332), oklch(75% 0.16 332));
-  --tier-3: light-dark(oklch(48% 0.18 310), oklch(75% 0.15 310));
-  --tier-4: light-dark(oklch(47% 0.17 290), oklch(75% 0.14 290));
-  --tier-5: light-dark(oklch(46% 0.16 272), oklch(75% 0.13 272));
-
-  /* Inverted surface, for toasts. */
-  --ink:    light-dark(oklch(21% 0.03 290), oklch(96% 0.008 290));
-  --ink-fg: light-dark(oklch(98% 0.005 290), oklch(16% 0.02 290));
+  --accent:     var(--fg);
+  --accent-ink: var(--bg);
 
   /* The terminal is dark in both themes. xterm reads these through getComputedStyle and needs a plain
      colour it can parse, so they must not go through light-dark(). */
-  --term-bg: #16121f;
-  --term-fg: #e9e4f7;
-  --log-bg: var(--term-bg);
-  --log-fg: var(--term-fg);
+  --term-bg: #0b0c0d;
+  --term-fg: #dddfe1;
 
-  /* Elevation: a hairline of light along the top edge, a soft shadow below. */
-  --lift-1: inset 0 1px 0 light-dark(oklch(100% 0 0 / 90%), oklch(100% 0 0 / 6%));
-  --lift-2: inset 0 1px 0 light-dark(oklch(100% 0 0 / 90%), oklch(100% 0 0 / 7%)),
-            0 12px 32px -12px light-dark(oklch(30% 0.06 290 / 22%), oklch(0% 0 0 / 60%));
-  --pop-shadow: 0 24px 60px -20px light-dark(oklch(30% 0.06 290 / 30%), oklch(0% 0 0 / 70%));
-  --scrim: light-dark(oklch(30% 0.04 290 / 35%), oklch(8% 0.02 290 / 60%));
-
-  --blur: blur(14px) saturate(140%);
+  /* Only what floats over the page has a shadow. */
+  --pop-shadow: 0 18px 44px -16px light-dark(oklch(20% 0.01 250 / 32%), oklch(0% 0 0 / 70%));
+  --scrim: light-dark(oklch(30% 0.005 250 / 35%), oklch(8% 0.003 250 / 60%));
 }
 
 /* An explicit choice overrides the operating system, in both directions. */

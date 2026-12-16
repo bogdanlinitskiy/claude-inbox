@@ -14,7 +14,7 @@ function stateOf(s) {
   const st = s.state;
   if (st.stalled) return STALLED;
   if (st.kind === 'done' && st.failed) return needs(s) ? FAILED : FAILED_SEEN;
-  if (st.kind === 'done' && needs(s)) return { label: `${st.points.length} questions`, cls: 's-wait' };
+  if (st.kind === 'done' && needs(s)) return { label: `${st.points.length} questions`, cls: 's-wait', icon: 'question' };
   return KIND[st.kind] || KIND.unknown;
 }
 
@@ -32,16 +32,7 @@ function summary(s) {
   }
 }
 
-const shown = s => (filter === 'all' || group(s) === filter)
-  && (!ticketFilter || (s.ticket || '') === ticketFilter)
-  && matches(s);
-
-// matches tests the typed text against the fields a row puts on screen, so what you read is what you search.
-function matches(s) {
-  if (!query) return true;
-  return [s.title, s.repo, s.branch, s.ticket, summary(s)]
-    .some(v => v && v.toLowerCase().includes(query));
-}
+const shown = s => !ticketFilter || (s.ticket || '') === ticketFilter;
 
 // cluster keys a session by ticket, so rows on one ticket sort together. A session without a ticket is its
 // own cluster and so sorts on its own recency; the prefix keeps those keys out of the ticket space.
@@ -75,7 +66,7 @@ function ordered() {
 // sessionGroups are the groups started together (New session, Multi), each one block of the rail between Needs
 // you and Working. A member stays in its group whatever its state; a group with a member that needs you comes
 // first and says so in its header, so a blocked session is still seen at the top. Inside a group the coordinator
-// leads, then the repositories by name. counts covers every member; list only the ones the filters let through.
+// leads, then the repositories by name. counts covers every member; list only those on the ticket the list is narrowed to.
 function sessionGroups() {
   const byId = new Map();
   for (const s of sessions.values()) {
@@ -108,7 +99,7 @@ function railBlocks() {
 
 // listed is every row on screen, top to bottom.
 function listed() {
-  if (filter === 'history') return pastList();
+  if (showHistory) return pastList();
   return railBlocks().flatMap(b => b.list);
 }
 
@@ -137,7 +128,7 @@ function apply(change) {
     tabs.delete(info.id);
     drafts.delete(info.id);
     if (selectedId === info.id) {
-      // A session that ended stays on screen as its History entry, with Preview and Resume.
+      // A session that ended stays on screen as its History entry, with Resume.
       if (info.claudeSessionId) {
         selectedId = info.claudeSessionId;
         loadPast();

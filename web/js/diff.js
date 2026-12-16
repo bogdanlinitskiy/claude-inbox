@@ -2,7 +2,7 @@
 
 async function loadDiff(s) {
   const pane = $('#pane');
-  pane.innerHTML = '<div class="diff"><p class="empty-pane">Loading the diff…</p></div>';
+  pane.innerHTML = '<div class="diff"><p class="empty-pane">Loading the changes…</p></div>';
   let d;
   try {
     d = await api('GET', `/api/session/${encodeURIComponent(s.id)}/diff`);
@@ -88,7 +88,7 @@ $('#pane').addEventListener('toggle', e => {
   if (e.target.open) openDiffFiles.add(path); else openDiffFiles.delete(path);
 }, true);
 
-// The commit dialog takes the files uncommitted when the Diff tab last loaded, and commits exactly those.
+// The commit dialog takes the files uncommitted when the Changes tab last loaded, and commits exactly those.
 const commitDialog = $('#commit-dialog');
 let committing = null;
 

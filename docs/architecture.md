@@ -92,8 +92,8 @@ hook path they were started with.
 | `internal/tmux` | Thin wrapper over the `tmux` CLI. Targets are exact: `=name`, or a pane id `%<n>`. |
 | `internal/answer` | Turns an answer into a key sequence; reads menus and their numbers from a captured screen. Everything that depends on how Claude Code words and draws that screen is in `wording.go`, so a release that changes the output has one file to re-read. |
 | `internal/proc` | Finds the `claude` process of a discovered session and tells whether it still runs: `/proc` on Linux, `ps` on macOS. |
-| `internal/transcript` | Reads Claude Code's transcripts (`~/.claude/projects/<folder>/<id>.jsonl`) for History and Preview. |
-| `internal/gitdiff` | Default-branch detection, merge base, `--numstat`, patch, untracked files, worktrees; the Diff tab's commit, push and pull request. |
+| `internal/transcript` | Reads Claude Code's transcripts (`~/.claude/projects/<folder>/<id>.jsonl`) for History, Preview and the live Conversation tab. |
+| `internal/gitdiff` | Default-branch detection, merge base, `--numstat`, patch, untracked files, worktrees; the Changes tab's commit, push and pull request. |
 | `internal/action` | The configured actions: validation, the `{input}` placeholder, and running a `run` action's command (own process group, timeout, output tail). |
 | `internal/server` | Routes, auth middleware, the SSE hub, session handlers, the terminal WebSocket. |
 | `web/` | `index.html`, its stylesheets in `css/` (one per cascade layer), its scripts in `js/` (one per feature, loaded in order) and vendored xterm.js, embedded with `go:embed`. |
@@ -193,6 +193,7 @@ Errors are `{message, code}`.
 | `GET /api/screenshots/{name}` | That image, for the thumbnail: only a plain image name, a regular file of the folder. |
 | `GET /api/session/{id}/terminal` | WebSocket: the live terminal. |
 | `GET /api/conversations` | History: past conversations from the transcripts that no listed session holds, latest first. |
+| `GET /api/conversation/{id}/messages` | What was said and done in a conversation, live or past: `{version, entries, cut}`, the last 300 entries of the transcript's last 2 MB, oldest first. An entry is `user`, `claude`, `error` or `note` with `text`, or `tool` with `id`, `name`, `detail`, `output`, `done`, `failed`. With `?have=<version>`, 204 when nothing was written since; the page asks every 2 s while the Conversation tab is open. |
 | `GET /api/conversation/{id}/preview` | The first prompt, the last three prompts and Claude's last reply. |
 | `POST /api/conversation/{id}/resume` | `claude --resume <id>` in its folder as a new app session, with no prompt. `{id}` is the conversation's Claude id, or the id of the app session that last held it, listed or archived (404 when neither is known). An optional body `{model, effort, title}` starts it with `--model` and `--effort` (the values `POST /api/sessions` takes) and names it. 409 while it runs in a listed session or when its folder is gone. |
 | `GET /api/repos` | The folders a session can start in, in the start form's order, each with the `group` heading it is listed under: the repositories Claude ran in before (latest first), the workspaces, then the other repositories under the roots; or, with `repo_groups` configured, the groups' repositories and workspaces in config order, then the workspaces no group lists. |
@@ -324,7 +325,7 @@ process, which only detaches; the session keeps running.
 Base: `git symbolic-ref --short refs/remotes/origin/HEAD`, else the first of `origin/master`, `master`,
 `origin/main`, `main` that exists. Then `git merge-base HEAD <base>`, `git diff --numstat <mb>` and `git diff <mb>`
 (working tree, so uncommitted changes count), plus `git ls-files --others --exclude-standard` for new files.
-The patch is capped at 1 MiB and untracked files at 500. A workspace has no single repository, so its Diff tab
+The patch is capped at 1 MiB and untracked files at 500. A workspace has no single repository, so its Changes tab
 says so.
 
 `git status --porcelain -z --no-renames --untracked-files=all` lists the uncommitted paths; Commit takes the list
@@ -339,14 +340,24 @@ the browser Notification API: on a `live` change into Question or Permission, th
 session id), and clicking it focuses the window and selects that session. The Alerts toggle is kept in
 `localStorage`. A `#session=<id>` link selects that session; with `&only` after the id the page shows that session alone (the `solo` class on `<html>`, `responsive.css`).
 
+The Conversation tab (`conversation.js`) draws `GET /api/conversation/{id}/messages`. Claude's text goes through
+`markdown.js`, which escapes it first and then adds its own tags, so a reply cannot put markup on the page. A redraw
+replaces only the entries that differ, and the view stays at the end only when it was there. A tool call without a
+result is left out while the session is live: the line at the end, or the request under the conversation, says it.
+
+Full screen (`fullscreen.js`) is the `full` class on `<html>`: the detail pane with the Terminal tab, fixed over the
+page. The way into the monitor is the browser's Fullscreen API. Quick search (`quick.js`) builds its list from what the
+page holds each time it is typed in; it asks the server only for the repositories, once.
+
 Actions: the primary chips render inside the composer, along the bottom of the reply box and beside its Send and
-Interrupt buttons (at most 60 drawn); `fitBar` keeps the ones of the first two rows, measured from the bar's own
+Stop buttons (at most 60 drawn); `fitBar` keeps the ones of the first two rows, measured from the bar's own
 top, behind a "+N more" chip. A state with nothing to type into shows the same row on its own (`.composer.bare`). The menu (`#act-menu`, fixed, outside the
 detail so redraws leave it alone) draws its search box once and redraws only its rows, at most 200, so typing keeps
 the caret. An action greys out with the reason when the session cannot take it (a `send` while a question waits, a
 `run` while Claude works); the server checks again. A `confirm` action arms on the first click, like Close.
 
-Framed by `embed_origin`, the page adds the `framed` class (transparent background), posts `home:theme?` to the
+Framed by `embed_origin`, the page adds the `framed` class (transparent background, and
+surfaces drawn as shades of the text colour, so the parent's background runs through), posts `home:theme?` to the
 parent and applies the `home:theme` answers, which it accepts from that origin only. Its own requests still go to
 its own origin, so the embed origin is not added to the allowed `Origin`s.
 

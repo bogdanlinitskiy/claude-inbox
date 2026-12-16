@@ -12,67 +12,52 @@
 <link rel="stylesheet" href="css/chrome.css">
 <link rel="stylesheet" href="css/rail.css">
 <link rel="stylesheet" href="css/detail.css">
+<link rel="stylesheet" href="css/conversation.css">
 <link rel="stylesheet" href="css/answer.css">
 <link rel="stylesheet" href="css/actions.css">
 <link rel="stylesheet" href="css/overlay.css">
 <link rel="stylesheet" href="css/responsive.css">
 </head>
 <body>
+<!-- The icons, drawn after Tabler Icons (vendor/LICENSE-tabler), each used with <use href="#i-name">. -->
+<svg hidden>
+  <symbol id="i-search" viewBox="0 0 24 24"><path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0M21 21l-6 -6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h8M18 7h2M4 17h2M12 17h8M12 7a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M6 17a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M12 7v5l3 3"/></symbol>
+  <symbol id="i-dots" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 8v-2a2 2 0 0 1 2 -2h2M4 16v2a2 2 0 0 0 2 2h2M16 4h2a2 2 0 0 1 2 2v2M16 20h2a2 2 0 0 0 2 -2v-2"/></symbol>
+  <symbol id="i-exit" viewBox="0 0 24 24"><path d="M5 9h2a2 2 0 0 0 2 -2v-2M15 19v-2a2 2 0 0 1 2 -2h2M15 5v2a2 2 0 0 0 2 2h2M5 15h2a2 2 0 0 1 2 2v2"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6l-6 6"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 6l-6 6l6 6"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11h-9l-5 4v-4h-2z"/></symbol>
+  <symbol id="i-prompt" viewBox="0 0 24 24"><path d="M5 7l5 5l-5 5M13 19h6"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 24 24"><path d="M8 13v-7.5a1.5 1.5 0 0 1 3 0v6.5M11 5.5v-2a1.5 1.5 0 1 1 3 0v8.5M14 5.5a1.5 1.5 0 0 1 3 0v6.5M17 7.5a1.5 1.5 0 0 1 3 0v8.5a6 6 0 0 1 -6 6h-2h.208a6 6 0 0 1 -5.012 -2.7l-.196 -.3c-.312 -.479 -1.407 -2.388 -3.286 -5.728a1.5 1.5 0 0 1 .536 -2.022a1.867 1.867 0 0 1 2.28 .28l1.47 1.47"/></symbol>
+  <symbol id="i-question" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M12 17h.01M12 13.5a1.5 1.5 0 0 1 1 -1.5a2.6 2.6 0 1 0 -3 -4"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M12 8v4M12 16h.01"/></symbol>
+  <symbol id="i-working" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9"/></symbol>
+  <symbol id="i-done" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M9 12l2 2l4 -4"/></symbol>
+  <symbol id="i-idle" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/></symbol>
+</svg>
 <div class="app">
-  <header class="top">
-    <div class="brand">
-      <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-        <rect class="m-ink" x="1" y="1" width="8" height="8" rx="2"></rect>
-        <rect class="m-faint" x="11" y="1" width="8" height="8" rx="2"></rect>
-        <rect class="m-faint" x="1" y="11" width="8" height="8" rx="2"></rect>
-        <rect class="m-wait" x="11" y="11" width="8" height="8" rx="2"></rect>
-      </svg>
-      <span>Session Inbox</span>
-    </div>
-    <nav class="filters" aria-label="Filter sessions">
-      <button type="button" class="filter" data-filter="all" aria-pressed="true">All <b id="c-all">0</b></button>
-      <button type="button" class="filter f-needs" data-filter="needs" aria-pressed="false">Needs you <b id="c-needs">0</b></button>
-      <button type="button" class="filter f-working" data-filter="working" aria-pressed="false">Working <b id="c-working">0</b></button>
-      <button type="button" class="filter f-done" data-filter="done" aria-pressed="false">Done <b id="c-done">0</b></button>
-      <button type="button" class="filter" data-filter="history" aria-pressed="false">History <b id="c-history">0</b></button>
-    </nav>
-    <div class="top-actions">
-      <span id="connection">Connecting…</span>
-      <div class="keys" id="keys" popover aria-label="Keyboard shortcuts">
-        <span><kbd>↑</kbd><kbd>↓</kbd> move</span>
-        <span><kbd>1</kbd>–<kbd>9</kbd> then <kbd>Enter</kbd> pick an answer</span>
-        <span><kbd>Enter</kbd> type a reply</span>
-        <span><kbd>Shift</kbd>+<kbd>Enter</kbd> new line</span>
-        <span><kbd>Esc</kbd> leave the input</span>
-        <span><kbd>t</kbd> only this ticket</span>
-        <span><kbd>.</kbd> actions menu</span>
-        <span><kbd>Alt</kbd>+letter the action with that letter on its button</span>
-        <span id="keys-shot" hidden><kbd>Alt</kbd>+<kbd>I</kbd> attach the newest screenshot</span>
-        <span><kbd>/</kbd> filter the list</span>
-      </div>
-      <!-- Theme, alerts and sound are set once and left; they share one control, so New session stands
-           on its own rather than as one of four equal buttons. -->
-      <div class="cluster" role="group" aria-label="Settings">
-        <button type="button" class="btn keys-btn" popovertarget="keys" title="Keyboard shortcuts" aria-label="Keyboard shortcuts">?</button>
-        <button type="button" class="btn theme-btn" id="theme" title="Theme: follows your system until you pick one">Auto</button>
-        <button type="button" class="btn" id="alerts" aria-pressed="true">Alerts</button>
-        <button type="button" class="btn" id="sound" aria-pressed="false">Sound</button>
-      </div>
-      <button type="button" class="btn" id="new-session">New session</button>
-    </div>
-  </header>
-
-  <div class="banner" id="banner" hidden></div>
+  <!-- Says something only while the connection is down, or the page has no right to its data. -->
+  <div class="notices">
+    <p id="connection"></p>
+    <p class="banner" id="banner" hidden></p>
+  </div>
 
   <main class="main" id="main">
     <div class="rail">
-      <div class="rail-search">
-        <input id="q" type="search" placeholder="Filter title, repository, ticket or branch"
-               aria-label="Filter sessions" autocomplete="off">
-        <input id="h-search" type="search" placeholder="Search title, repository, ticket or branch"
-               aria-label="Search history" autocomplete="off" hidden>
+      <div class="rail-head">
+        <button type="button" class="find" id="open-quick" aria-keyshortcuts="Control+K"><svg class="ico"><use href="#i-search"/></svg>Search<kbd>Ctrl K</kbd></button>
+        <button type="button" class="btn" id="new-session"><svg class="ico"><use href="#i-plus"/></svg>New session</button>
+        <input id="h-search" type="search" placeholder="Search past conversations" aria-label="Search past conversations" autocomplete="off" hidden>
       </div>
       <div class="list" id="list" role="navigation" aria-label="Sessions"></div>
+      <div class="rail-foot">
+        <button type="button" class="btn quiet" id="open-settings" popovertarget="settings"><svg class="ico"><use href="#i-settings"/></svg>Settings</button>
+        <button type="button" class="btn quiet" id="open-history" aria-pressed="false"><svg class="ico"><use href="#i-history"/></svg>History</button>
+      </div>
     </div>
     <section class="detail" id="detail" aria-label="Selected session">
       <div class="d-head" id="d-head"></div>
@@ -82,6 +67,37 @@
     </section>
   </main>
 </div>
+
+<!-- Set once and left, so they share one menu. The browser closes a popover on Esc and on a click outside it. -->
+<div class="menu" id="settings" popover aria-label="Settings">
+  <button type="button" id="theme">Theme<span class="val"></span></button>
+  <button type="button" id="alerts" aria-pressed="true">Alerts<span class="val"></span></button>
+  <button type="button" id="sound" aria-pressed="false">Sound<span class="val"></span></button>
+  <button type="button" id="open-keys" popovertarget="keys">Keyboard shortcuts</button>
+</div>
+<div class="menu" id="session-menu" popover aria-label="Session menu"></div>
+
+<div class="keys" id="keys" popover aria-label="Keyboard shortcuts">
+  <h3>Keyboard shortcuts</h3>
+  <dl>
+    <dt><kbd>Ctrl</kbd> <kbd>K</kbd></dt><dd>Search sessions, actions and settings</dd>
+    <dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>F</kbd></dt><dd>Full screen terminal, and back</dd>
+    <dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Move through the list</dd>
+    <dt><kbd>1</kbd> to <kbd>9</kbd>, then <kbd>Enter</kbd></dt><dd>Pick an answer</dd>
+    <dt><kbd>Enter</kbd></dt><dd>Type a message</dd>
+    <dt><kbd>Shift</kbd> <kbd>Enter</kbd></dt><dd>New line</dd>
+    <dt><kbd>Esc</kbd></dt><dd>Leave the message box</dd>
+    <dt><kbd>t</kbd></dt><dd>Only this ticket, and back</dd>
+    <dt><kbd>.</kbd></dt><dd>Actions menu</dd>
+    <dt><kbd>Alt</kbd> and a letter</dt><dd>The action with that letter on its button</dd>
+    <dt id="keys-shot" hidden><kbd>Alt</kbd> <kbd>I</kbd></dt><dd>Attach the newest screenshot</dd>
+  </dl>
+</div>
+
+<dialog class="modal quick" id="quick" aria-label="Search">
+  <div class="quick-field"><svg class="ico"><use href="#i-search"/></svg><input id="quick-q" type="text" role="combobox" aria-expanded="true" aria-controls="quick-list" aria-label="Search sessions, actions and settings" placeholder="Search sessions, actions and settings" autocomplete="off" spellcheck="false"></div>
+  <ul id="quick-list" role="listbox" aria-label="Results"></ul>
+</dialog>
 
 <p class="sr-only" id="live-status" role="status" aria-live="polite" aria-atomic="true"></p>
 <div class="toasts" id="toasts" aria-live="polite"></div>
@@ -118,8 +134,8 @@
         <div class="field" id="ns-input-field" hidden><label for="ns-input" id="ns-input-label"></label><input id="ns-input"></div>
         <div class="field"><label for="ns-title">Title</label><input id="ns-title" placeholder="Optional"></div>
         <div class="ns-pair">
-          <div class="field"><label for="ns-model">Model</label><select id="ns-model" class="tiers"><option value="">Default</option><option value="fable" data-tier="1">Fable</option><option value="opus" data-tier="3">Opus</option><option value="sonnet" data-tier="5">Sonnet</option></select></div>
-          <div class="field"><label for="ns-effort">Effort</label><select id="ns-effort" class="tiers"><option value="">Default</option><option value="max" data-tier="1">Max</option><option value="xhigh" data-tier="2">Extra high</option><option value="high" data-tier="3">High</option><option value="medium" data-tier="4">Medium</option><option value="low" data-tier="5">Low</option></select></div>
+          <div class="field"><label for="ns-model">Model</label><select id="ns-model"><option value="">Default</option><option value="fable">Fable</option><option value="opus">Opus</option><option value="sonnet">Sonnet</option></select></div>
+          <div class="field"><label for="ns-effort">Effort</label><select id="ns-effort"><option value="">Default</option><option value="max">Max</option><option value="xhigh">Extra high</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></div>
         </div>
         <div class="box" id="ns-group-opts" hidden>
           <label class="check"><input type="checkbox" id="ns-coordinator" checked><span>Add a coordinator<small>One more session, in the folder that holds the repositories. It gets the first message, hands out the work and collects the reports.</small><small class="why" id="ns-coordinator-why" hidden>Needed while a repository has more than one session: it splits the work between them.</small></span></label>
@@ -161,6 +177,8 @@
 <script src="js/reply.js"></script>
 <script src="js/actions.js"></script>
 <script src="js/terminal.js"></script>
+<script src="js/markdown.js"></script>
+<script src="js/conversation.js"></script>
 <script src="js/diff.js"></script>
 <script src="js/group.js"></script>
 <script src="js/selection.js"></script>
@@ -168,6 +186,8 @@
 <script src="js/new-session.js"></script>
 <script src="js/history.js"></script>
 <script src="js/start.js"></script>
+<script src="js/fullscreen.js"></script>
+<script src="js/quick.js"></script>
 <script src="js/keyboard.js"></script>
 <script src="js/live.js"></script>
 <script src="js/theme.js"></script>

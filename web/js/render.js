@@ -2,7 +2,8 @@
 
 function render() {
   syncOpenSession();
-  renderCounts();
+  renderTitle();
+  renderSide();
   renderList();
   renderDetail();
 }
@@ -20,29 +21,21 @@ function syncOpenSession() {
   window.parent.postMessage({ type: 'inbox:session', id: s?.id ?? null, title: openName }, pageConfig.embedOrigin || '*');
 }
 
-function renderCounts() {
-  const c = { all: sessions.size, needs: 0, working: 0, done: 0, history: past.size };
-  for (const s of sessions.values()) c[group(s)] += 1;
-  for (const k of Object.keys(c)) $(`#c-${k}`).textContent = c[k];
+function renderTitle() {
+  const n = [...sessions.values()].filter(needs).length;
   const title = openName ? `${openName} · ${TITLE}` : TITLE;
-  document.title = c.needs ? `(${c.needs}) ${title}` : title;
-  announceNeeds(c.needs);
-  renderSearch();
-  // .has colours a filter's count in its own state colour, so the top bar reports the board: a grey row of
-  // zeroes when nothing is live, one amber dot the moment a session blocks.
-  document.querySelectorAll('.filter').forEach(b => {
-    b.setAttribute('aria-pressed', String(b.dataset.filter === filter));
-    b.classList.toggle('has', c[b.dataset.filter] > 0);
-  });
+  document.title = n ? `(${n}) ${title}` : title;
+  announceNeeds(n);
 }
 
-// The live filter and the History search share the top of the rail; the open view picks which one shows.
-function renderSearch() {
-  $('#q').hidden = filter === 'history';
-  $('#h-search').hidden = filter !== 'history';
+// The History search takes the place of New session while past conversations are listed.
+function renderSide() {
+  $('#new-session').hidden = showHistory;
+  $('#h-search').hidden = !showHistory;
+  $('#open-history').setAttribute('aria-pressed', String(showHistory));
 }
 
-// announceNeeds says out loud what the amber count says on screen. Only a change is announced: a screen
+// announceNeeds says out loud what the amber heading says on screen. Only a change is announced: a screen
 // reader repeating the same sentence on every event would bury everything else the page says.
 // Nothing is announced before the first load: an empty map would read as "No sessions need you."
 let announced = -1;
@@ -57,7 +50,7 @@ function announceNeeds(n) {
     : `${n} sessions need you.`;
 }
 
-// An empty state is either one of the five above, or a passing line such as "Loading…".
+// An empty state is either one of EMPTY, or a passing line such as "Loading…".
 function emptyHtml(e) {
   return typeof e === 'string'
     ? `<div class="empty-list">${esc(e)}</div>`
@@ -66,29 +59,30 @@ function emptyHtml(e) {
 
 function toneOf(s) {
   if (needs(s)) return s.state.failed || s.state.stalled ? 'r-fail' : 'r-needs';
-  if (s.state.failed) return 'r-off';
-  return s.state.kind === 'working' ? 'r-work' : 'r-done';
+  if (s.state.kind === 'working') return 'r-work';
+  return s.state.kind === 'done' && !s.state.failed ? 'r-done' : '';
 }
 
 // rowTextHtml is a row's second line: what the session waits for, then what it says, or the command it runs. A
-// state the line does not spell out is still said to a screen reader, which cannot see the stripe.
+// state the line does not spell out is still said to a screen reader, which cannot see the icon.
 function rowTextHtml(s) {
   const st = s.state;
   const state = stateOf(s);
   const loud = needs(s) || st.failed || st.kind === 'unknown';
-  const word = loud ? `<span class="k ${state.cls.replace('s-', 'k-')}">${esc(state.label)}</span>` : `<span class="sr">${esc(state.label)}: </span>`;
+  const word = `<span class="${loud ? 'k' : 'sr'}">${esc(state.label)}${loud ? '' : ': '}</span>`;
   let text = esc(summary(s));
   if (st.kind === 'working' && !st.stalled && st.command) text = `<code>${esc(st.command)}</code>`;
-  if (st.kind === 'permission' && st.permission?.tool === 'Bash') text = esc(st.permission.detail);
+  if (st.kind === 'permission' && st.permission?.tool === 'Bash') text = `<code>${esc(st.permission.detail)}</code>`;
   return `<span class="row-text">${word}${text}</span>`;
 }
 
-// A row is two lines: which session, then its state in words. The branch is in the detail header, and here in the
-// repository's tooltip.
-function rowShell(s, cls, name, title, aside, marks) {
-  return `<button type="button" class="row ${cls}" data-id="${esc(s.id)}" aria-current="${s.id === selectedId}">
-    <span class="row-head"><span class="row-title" title="${esc(title)}">${esc(name)}</span>${aside}${marks}<span class="age">${since(s.state.changedAt)}</span></span>
-    ${rowTextHtml(s)}
+// A row is the icon of its state and two lines: which session, then its state in words.
+function rowShell(s, name, title, aside, marks) {
+  return `<button type="button" class="row ${toneOf(s)}" data-id="${esc(s.id)}" aria-current="${s.id === selectedId}">
+    ${icon(stateOf(s).icon)}<span class="row-main">
+      <span class="row-head"><span class="row-title" title="${esc(title)}">${esc(name)}</span>${aside}${marks}<span class="age">${since(s.state.changedAt)}</span></span>
+      ${rowTextHtml(s)}
+    </span>
   </button>`;
 }
 
@@ -96,19 +90,17 @@ const notSent = s => (s.delivery === 'failed' ? '<span class="row-flag">Not sent
 
 function rowHtml(s) {
   if (s.group) return groupRowHtml(s);
-  // A span, not a button: a button inside a button is invalid. The rail's click handler reads the attribute,
+  // A span, not a button: a button inside a button is invalid. The list's click handler reads the attribute,
   // and the keyboard reaches the same thing with t on the selected row.
   const tix = s.ticket && tixCount.get(s.ticket) > 1
     ? `<span class="row-tix" data-ticket="${esc(s.ticket)}" title="Show only ${esc(s.ticket)}">${esc(s.ticket)}</span>`
     : '';
-  const tag = (s.discovered ? `<span class="row-tag" title="Started outside the app${s.inTmux ? ', in tmux' : ''}">yours</span>` : '')
-    + (s.worktree ? `<span class="row-tag" title="${esc(s.dir)}">worktree</span>` : '');
   // The title is what tells two sessions in one repository apart, so it leads the row; without one, the
   // repository takes its place, as in the detail header.
   const repo = short(s.repo) || 'unknown folder';
   const name = s.title || repo;
   const aside = s.title ? `<span class="row-repo" title="${esc([repo, s.branch].filter(Boolean).join(' \u00b7 '))}">${esc(repo)}</span>` : '';
-  return rowShell(s, toneOf(s), name, name, aside, notSent(s) + tag + tix);
+  return rowShell(s, name, name, aside, notSent(s) + tix);
 }
 
 // groupNames is what a row inside a group's block is called, and the quieter word beside it: the ticket where
@@ -127,7 +119,7 @@ function groupNames(s) {
 function groupRowHtml(s) {
   const [name, beside] = groupNames(s);
   const aside = beside ? `<span class="row-repo">${esc(beside)}</span>` : '';
-  return rowShell(s, `in-group ${toneOf(s)}`, name, s.tmuxName, aside, notSent(s));
+  return rowShell(s, name, s.tmuxName, aside, notSent(s));
 }
 
 // groupHeadHtml heads a group's block: what the group works on, and how its sessions sit across the states. It
@@ -143,11 +135,8 @@ function groupHeadHtml(g) {
   ].filter(Boolean).join(' \u00b7 ');
   const open = !foldedGroups.has(g.id);
   return `<button type="button" class="gg-head${g.counts.needs ? ' gg-wait' : ''}" data-group="${esc(g.id)}" aria-expanded="${open}" title="${open ? 'Fold' : 'Unfold'} this group">
-    <span class="gg-chev" aria-hidden="true"></span>
-    <span class="gg-tid">${esc(lead.ticket || 'Group')}</span>
-    <span class="gg-title">${esc(lead.title || '')}</span>
-    <span class="gg-n">${g.members.length}</span>
-    <span class="gg-mix">${mix}${branch ? ` \u00b7 <span class="gg-branch">${esc(branch)}</span>` : ''}</span>
+    ${icon('chevron')}<b>${esc([lead.ticket || 'Group', lead.title].filter(Boolean).join(' \u00b7 '))}</b>
+    <span class="gg-mix"${branch ? ` title="${esc(branch)}"` : ''}>${g.members.length} sessions${mix ? ` \u00b7 ${mix}` : ''}</span>
   </button>`;
 }
 
@@ -167,15 +156,13 @@ function scopeHtml() {
     n.done ? `${n.done} done` : '',
   ].filter(Boolean).join(' \u00b7 ');
   return `<div class="scope">
-    <span class="tid">${esc(ticketFilter)}</span>
-    <span class="scope-n">${total} ${total === 1 ? 'session' : 'sessions'}</span>
-    <span class="scope-mix">${esc(mix)}</span>
-    <button type="button" class="scope-x" data-act="clear-ticket">Clear</button>
+    <b>${esc(ticketFilter)}</b><span>${total} ${total === 1 ? 'session' : 'sessions'}${mix ? ` \u00b7 ${esc(mix)}` : ''}</span>
+    <button type="button" class="btn small" data-act="clear-ticket">Show all</button>
   </div>`;
 }
 
 function renderList() {
-  if (filter === 'history') {
+  if (showHistory) {
     renderHistoryList();
     return;
   }
@@ -183,23 +170,12 @@ function renderList() {
   tixCount = ticketCount();
   const blocks = railBlocks();
   const scope = ticketFilter ? scopeHtml() : '';
-  if (!blocks.length) {
-    const text = query ? `Nothing matches “${query}”.`
-      : ticketFilter ? `Nothing on ${ticketFilter} matches this filter.`
-        : EMPTY[filter];
-    list.innerHTML = scope + emptyHtml(text);
-    return;
-  }
-  // One block needs no heading: the pressed filter already names it, except Pinned, which no filter names. The
-  // ticket view keeps every heading, because the split across states is the whole point of that view. A group
-  // always has its header.
-  const heads = blocks.length > 1 || !!ticketFilter || blocks[0].key === 'pinned';
-  list.innerHTML = scope + blocks.map(b => b.group
+  list.innerHTML = scope + (blocks.length ? blocks.map(b => (b.group
     ? `<section class="group sgroup" role="group" aria-label="${esc(`Group ${b.group.lead.ticket || ''}`)}">${groupHeadHtml(b.group)}${b.list.map(rowHtml).join('')}</section>`
     : `<section class="group" role="group" aria-label="${esc(b.label)}">
-      ${heads ? `<div class="g-head g-${b.key}"><span class="g-label">${esc(b.label)}</span><span class="g-count">${b.list.length}</span></div>` : ''}
+      <div class="g-head g-${b.key}"><span>${esc(b.label)}</span><span>${b.list.length}</span></div>
       ${b.list.map(rowHtml).join('')}
-    </section>`).join('');
+    </section>`)).join('') : emptyHtml(ticketFilter ? `No session is on ${ticketFilter} any more.` : EMPTY.live));
 }
 
 // A framed single session that is not there says so, instead of an empty frame.
@@ -213,16 +189,19 @@ function renderDetail() {
   const c = past.get(selectedId);
   // Nothing open and nothing to open: the whole space starts a session. A first message being typed there keeps
   // it, also when a session from a terminal shows up meanwhile.
-  const empty = !sessions.size && filter !== 'history';
+  const empty = !sessions.size && !showHistory;
   const start = loaded && !s && !c && !soloLink() && (empty || !!startDraft.trim());
   $('#main').classList.toggle('start', start && empty);
   if (!s && c) {
+    leaveFull();
     renderPastDetail(c);
     return;
   }
   if (!s) {
     unmountTerminal();
+    leaveFull();
     paneKey = '';
+    headKey = '';
     detail.classList.add('empty');
     $('#d-head').innerHTML = '';
     $('#tabs').innerHTML = '';
@@ -233,14 +212,14 @@ function renderDetail() {
       return;
     }
     $('#pane').innerHTML = soloLink() ? soloEmptyHtml()
-      : `<div class="empty-detail"><b>Nothing selected</b><span>Pick a session on the left, or start one with New session.</span></div>`;
+      : `<div class="empty-detail"><b>Nothing selected</b><span>${showHistory ? 'Pick a conversation from the list to read it, or to resume it.' : 'Pick a session from the list, or start one with New session.'}</span></div>`;
     return;
   }
   detail.classList.remove('empty');
+  if (!s.inTmux) leaveFull();
   const tab = currentTab(s);
   // Changes stream in while the title is edited; redrawing the head would throw the typed text away.
-  if (!(renamingId === s.id && $('#rename-input'))) $('#d-head').innerHTML = headHtml(s);
-  $('#tabs').innerHTML = tabsHtml(tabsOf(s), tab);
+  if (!(renamingId === s.id && $('#rename-input'))) drawHead(headHtml(s), tabsHtml(tabsOf(s), tab));
   labelPane(tab);
   renderReply(s);
 
@@ -253,22 +232,39 @@ function renderDetail() {
     } else if (tab === 'group') {
       unmountTerminal();
       loadGroup(s);
+    } else if (tab === 'conversation') {
+      unmountTerminal();
+      mountThread(s.claudeSessionId);
     } else {
       mountTerminal(s);
     }
   } else if (tab === 'group') {
     // Any change may be a member moving on or a message arriving, so the open Group tab follows along.
     loadGroup(s);
+  } else if (tab === 'conversation') {
+    followThread(s.claudeSessionId);
   }
+}
+
+// drawHead redraws the header and the tabs only when they changed: every update of any session renders, and a redraw
+// takes the focus off their buttons.
+function drawHead(head, tabList) {
+  if (head + tabList === headKey) return;
+  headKey = head + tabList;
+  const at = document.activeElement?.closest('#d-head button, #tabs button');
+  $('#d-head').innerHTML = head;
+  $('#tabs').innerHTML = tabList;
+  if (at) (at.id ? document.getElementById(at.id) : $(`#d-head [data-act="${at.dataset.act}"]`))?.focus();
 }
 
 // A session outside tmux has no terminal the app can attach to.
 function tabsOf(s) {
-  const list = s.inTmux ? ['terminal', 'diff'] : ['diff'];
+  const list = s.inTmux ? ['conversation', 'terminal', 'diff'] : ['conversation', 'diff'];
   return s.group ? [...list, 'group'] : list;
 }
 
 function currentTab(s) {
+  if (isFull()) return 'terminal';
   const list = tabsOf(s);
   return list.includes(tabs.get(s.id)) ? tabs.get(s.id) : list[0];
 }
@@ -289,7 +285,7 @@ function titleHtml(s) {
 function startRename(s) {
   renamingId = s.id;
   renderDetail();
-  $('#rename-input').select();
+  $('#rename-input')?.select();
 }
 
 function cancelRename() {
@@ -308,30 +304,42 @@ async function saveRename(s, title) {
   }
 }
 
+const stateHtml = k => `<span class="state ${k.cls}">${icon(k.icon)}${esc(k.label)}</span>`;
+
+const BACK = `<button type="button" class="btn quiet icon back" data-act="back" aria-label="All sessions">${icon('back')}</button>`;
+
+// The header is the title, the state and the full-screen button; everything you do to the session is in one menu.
 function headHtml(s) {
-  const k = stateOf(s);
-  const sinceLabel = sinceWord(s);
-  const closeLabel = s.discovered ? 'Hide' : closeArmed === s.id ? 'Click again to close' : 'Close session';
-  return `
-    <button type="button" class="btn small back" data-act="back">‹ All sessions</button>
-    <div class="d-title">
-      <span class="tid${s.ticket ? ' ticket' : ''}">${esc(s.ticket || 'No ticket')}</span>${titleHtml(s)}
-      <span class="state ${k.cls}">${k.label}</span>
-      <div class="d-tools">
-        ${pageConfig.secondaryActions.length ? '<button type="button" class="btn small" data-act="actions" aria-haspopup="listbox" title="Actions (.)">Actions <span class="caret"></span></button><span class="act-sep"></span>' : ''}
-        ${s.group ? '' : `<button type="button" class="btn small" data-act="pin" title="${s.pinned ? 'Back to its state block' : 'Keep it in Pinned, under Needs you'}">${s.pinned ? 'Unpin' : 'Pin'}</button>`}
-        <button type="button" class="btn small" data-act="rename">Rename</button>
-        ${pageConfig.ide ? '<button type="button" class="btn small" data-act="ide">Open in IDE</button>' : ''}
-        <button type="button" class="btn small${s.discovered ? '' : ' danger'}${closeArmed === s.id ? ' armed' : ''}" data-act="close">${closeLabel}</button>
-      </div>
-    </div>
-    <div class="d-meta">
-      ${s.branch ? `<span${s.discovered ? '' : ` title="tmux ${esc(s.tmuxName)}"`}>${esc(s.branch)}</span>` : ''}
-      ${s.worktree ? `<span title="${esc(s.dir)}">worktree</span>` : ''}
-      ${s.group ? `<span>${esc(s.role)} in a group of ${groupSize(s.group)}</span>` : ''}
-      ${s.discovered ? `<span>started outside the app${s.inTmux ? ', in tmux' : ', not in tmux'}</span>` : ''}
-      <span>${esc(sinceLabel)} ${since(s.state.changedAt)}</span>
-      <span>started ${since(s.createdAt)} ago</span>
-      ${s.state.permissionMode && s.state.permissionMode !== 'auto' ? `<span>${esc(s.state.permissionMode)} mode</span>` : ''}
+  if (isFull()) return fullHeadHtml(s);
+  return `${BACK}${titleHtml(s)}${stateHtml(stateOf(s))}
+    <div class="d-tools">
+      ${s.inTmux ? `<button type="button" class="btn quiet" data-act="full" title="Full screen terminal (Ctrl+Shift+F)" aria-label="Full screen terminal">${icon('full')}<span class="label">Full screen</span></button>` : ''}
+      <button type="button" class="btn quiet icon" id="open-session-menu" popovertarget="session-menu" aria-label="Session menu" title="Session menu">${icon('dots')}</button>
     </div>`;
+}
+
+// factsHtml is what the menu says about the session: the facts you look up, not the ones you watch.
+function factsHtml(s) {
+  const facts = [
+    s.ticket, s.branch, s.worktree ? 'worktree' : '',
+    s.group ? `${s.role} in a group of ${groupSize(s.group)}` : '',
+    s.discovered ? `started outside the app${s.inTmux ? '' : ', not in tmux'}` : '',
+    s.state.permissionMode && s.state.permissionMode !== 'auto' ? `${s.state.permissionMode} mode` : '',
+  ].filter(Boolean).map(esc);
+  return `<p>${[...facts, `started ${since(s.createdAt)} ago`].join(' \u00b7 ')}</p><p title="${esc(s.tmuxName || '')}">${esc(s.dir)}</p>`;
+}
+
+function renderSessionMenu() {
+  const s = sessions.get(selectedId);
+  if (!s) return;
+  const item = (act, label, cls = '', side = '') => `<button type="button" data-act="${act}"${cls ? ` class="${cls}"` : ''}>${label}${side}</button>`;
+  const armed = closeArmed === s.id;
+  const close = s.discovered ? item('close', 'Hide from the list')
+    : item('close', armed ? 'Click again to close' : 'Close session', `danger${armed ? ' armed' : ''}`);
+  $('#session-menu').innerHTML = item('rename', 'Rename')
+    + (s.group ? '' : item('pin', s.pinned ? 'Unpin' : 'Pin to top'))
+    + (pageConfig.ide ? item('ide', 'Open in IDE') : '')
+    + item('changes', 'Show changes')
+    + (pageConfig.secondaryActions.length ? item('actions', 'Actions', '', '<kbd>.</kbd>') : '')
+    + `<hr>${close}<hr>${factsHtml(s)}`;
 }

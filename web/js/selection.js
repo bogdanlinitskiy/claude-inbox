@@ -8,13 +8,16 @@ function withTransition(draw) {
     draw();
     return;
   }
-  document.startViewTransition(draw);
+  // Skipped, as in a page that is not drawn right now, it rejects; the pane has changed all the same.
+  const t = document.startViewTransition(draw);
+  for (const p of [t.ready, t.updateCallbackDone, t.finished]) p.catch(() => {});
 }
 
 function select(id, show = true) {
   selectedId = id;
   closeArmed = null;
   closeMenu();
+  closePopover('#session-menu');
   // The address names the selected session, so a link (#session=<id>) to another one is a change the page sees.
   history.replaceState(null, '', `#${SESSION_HASH}${encodeURIComponent(id)}${soloLink() ? `&${SOLO_WORD}` : ''}`);
   withTransition(() => {
@@ -22,7 +25,11 @@ function select(id, show = true) {
     const row = document.querySelector(`.row[data-id="${CSS.escape(id)}"]`);
     if (row) row.scrollIntoView({ block: 'nearest' });
   });
-  if (show && narrow.matches) $('#main').classList.add('show-detail');
+  if (show && narrow.matches) {
+    $('#main').classList.add('show-detail');
+    // Drawn while the pane was still hidden, the conversation could not scroll to its end.
+    drawThread();
+  }
 }
 
 async function hideSession(s) {
@@ -70,25 +77,49 @@ async function closeSession(s) {
   }
   if (closeArmed !== s.id) {
     closeArmed = s.id;
-    renderDetail();
-    setTimeout(() => { if (closeArmed === s.id) { closeArmed = null; renderDetail(); } }, CLOSE_ARM_MS);
+    renderSessionMenu();
+    $('#session-menu [data-act="close"]').focus();
+    setTimeout(() => { if (closeArmed === s.id) { closeArmed = null; renderSessionMenu(); } }, CLOSE_ARM_MS);
     return;
   }
-  closeArmed = null;
+  closePopover('#session-menu');
   try {
     await api('DELETE', `/api/session/${encodeURIComponent(s.id)}`);
     toast(`Closed ${s.tmuxName}`, 'The session ended and was archived. The branch stays as it is.');
     apply({ session: s, removed: true });
   } catch (err) {
     toast('Could not close the session', errorText(err));
-    renderDetail();
   }
+}
+
+function showTab(s, tab) {
+  tabs.set(s.id, tab);
+  renderDetail();
 }
 
 async function act(s, action, target) {
   switch (action) {
     case 'actions':
-      if (menu?.list === SECONDARY) closeMenu(); else openMenu(SECONDARY, target);
+      openMenu(SECONDARY, $('#open-session-menu'));
+      break;
+    case 'changes':
+      showTab(s, 'diff');
+      break;
+    case 'open-terminal':
+      showTab(s, 'terminal');
+      break;
+    case 'full':
+      enterFull();
+      break;
+    case 'leave-full':
+      leaveFull();
+      renderDetail();
+      break;
+    case 'full-margin':
+      toggleMargin();
+      break;
+    case 'fill-monitor':
+      fillMonitor();
       break;
     case 'screenshot':
       attachShot();
@@ -161,7 +192,7 @@ $('#list').addEventListener('click', e => {
     renderList();
     return;
   }
-  // The chip and the Clear button sit inside the row, so they are read before the row itself.
+  // The ticket chip sits inside a row, so it is read before the row itself.
   const tix = e.target.closest('[data-ticket]');
   if (tix) {
     setTicketFilter(tix.dataset.ticket);
@@ -175,26 +206,39 @@ $('#list').addEventListener('click', e => {
   if (row) select(row.dataset.id);
 });
 
-$('#q').addEventListener('input', e => {
-  query = e.target.value.trim().toLowerCase();
-  // The selection is left alone, as the ticket chip leaves it: narrowing the rail should not pull the detail
-  // pane out from under you.
-  renderCounts();
-  renderList();
+function closePopover(sel) {
+  if ($(sel).matches(':popover-open')) $(sel).hidePopover();
+}
+
+// The session menu is filled as it opens and hangs under its button.
+const sessionMenu = $('#session-menu');
+sessionMenu.addEventListener('beforetoggle', e => {
+  closeArmed = null;
+  if (e.newState !== 'open') return;
+  const r = $('#open-session-menu').getBoundingClientRect();
+  sessionMenu.style.top = `${r.bottom + 4}px`;
+  sessionMenu.style.right = `${innerWidth - r.right}px`;
+  renderSessionMenu();
+});
+sessionMenu.addEventListener('click', e => {
+  const s = sessions.get(selectedId);
+  const b = e.target.closest('[data-act]');
+  if (!s || !b) return;
+  // Close asks for a second click, in the menu.
+  if (b.dataset.act !== 'close' || s.discovered) sessionMenu.hidePopover();
+  act(s, b.dataset.act, b);
 });
 
-document.querySelector('.filters').addEventListener('click', e => {
-  const b = e.target.closest('.filter');
-  if (!b) return;
-  filter = b.dataset.filter;
-  // History is past conversations, which the ticket view does not narrow; leaving it set would reapply it
-  // silently on the way back.
-  if (filter === 'history') {
-    ticketFilter = null;
-    loadPast();
-  }
-  render();
-});
+// The arrows move through an open menu, before the list hears them.
+document.addEventListener('keydown', e => {
+  const open = document.querySelector('.menu:popover-open');
+  if (!open || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const items = [...open.querySelectorAll('button')].filter(b => b.checkVisibility());
+  const i = items.indexOf(document.activeElement);
+  items.at(e.key === 'ArrowDown' ? (i + 1) % items.length : Math.max(i, 0) - 1).focus();
+}, true);
 
 $('#detail').addEventListener('click', e => {
   const s = sessions.get(selectedId);
@@ -216,8 +260,7 @@ $('#detail').addEventListener('click', e => {
   if (t.dataset.answer) {
     pickPointAnswer(s, Number(t.dataset.point), t.dataset.answer);
   } else if (t.dataset.tab) {
-    tabs.set(s.id, t.dataset.tab);
-    renderDetail();
+    showTab(s, t.dataset.tab);
   } else if (t.dataset.opt !== undefined) {
     pickOption(s, Number(t.dataset.opt));
   } else if (t.dataset.allow !== undefined) {

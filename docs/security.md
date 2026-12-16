@@ -25,7 +25,7 @@ or put `confirm: true` on them.
 
 ## Commit, Push and Open PR
 
-The Diff tab's buttons run `git` and `gh` in the session's folder with your own credentials: whoever can open the
+The Changes tab's buttons run `git` and `gh` in the session's folder with your own credentials: whoever can open the
 app can commit, push a feature branch and open a draft pull request. They never force a push, never push the default
 branch, and send no command of the page's own.
 

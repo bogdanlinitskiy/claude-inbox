@@ -57,6 +57,7 @@ type fakeSessions struct {
 	resumed       []string
 	resumedWith   []session.ResumeRequest
 	preview       transcript.Preview
+	thread        transcript.Thread
 	changes       chan session.Change
 	subscribed    chan struct{}
 }
@@ -162,6 +163,13 @@ func (f *fakeSessions) Preview(claudeSessionID string) (transcript.Preview, erro
 	return transcript.Preview{}, session.ErrNotFound
 }
 
+func (f *fakeSessions) Thread(claudeSessionID, have string) (transcript.Thread, bool, error) {
+	if _, err := f.Preview(claudeSessionID); err != nil {
+		return transcript.Thread{}, false, err
+	}
+	return f.thread, have != f.thread.Version, nil
+}
+
 func (f *fakeSessions) Rename(id, title string) (session.Info, error) {
 	info, err := f.Get(id)
 	if err != nil {
@@ -204,7 +212,7 @@ type fixture struct {
 	diffDir  string
 	diffErr  error
 	ideDir   string
-	// What the Diff tab's git buttons were called with, and what they fail with.
+	// What the Changes tab's git buttons were called with, and what they fail with.
 	gitDir        string
 	commitMessage string
 	commitPaths   []string
@@ -582,6 +590,14 @@ func TestConversations(t *testing.T) {
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &preview))
 	assert.Equal(t, f.sessions.preview, preview)
 	assert.Equal(t, http.StatusNotFound, f.do(request(http.MethodGet, "/api/conversation/unknown/preview", "")).Code)
+
+	f.sessions.thread = transcript.Thread{Version: "10-20", Entries: []transcript.Entry{{Kind: transcript.KindUser, Text: "go on"}}}
+	messages := "/api/conversation/" + conversation.ID + "/messages"
+	w = f.do(request(http.MethodGet, messages, ""))
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.JSONEq(t, `{"version":"10-20","cut":false,"entries":[{"kind":"user","text":"go on"}]}`, w.Body.String())
+	assert.Equal(t, http.StatusNoContent, f.do(request(http.MethodGet, messages+"?have=10-20", "")).Code)
+	assert.Equal(t, http.StatusNotFound, f.do(request(http.MethodGet, "/api/conversation/unknown/messages", "")).Code)
 
 	w = f.do(request(http.MethodPost, "/api/conversation/"+conversation.ID+"/resume", ""))
 

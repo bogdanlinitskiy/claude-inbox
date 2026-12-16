@@ -1,25 +1,36 @@
 /* The detail pane asks its own width, not the viewport's, so it also behaves when the split is embedded. */
 
 @container (max-width: 560px) {
-  .d-tools { margin-left: 0; width: 100%; }
+  .d-head { padding-inline: 16px 10px; }
+  .tabs, .thread, .reply, .diff, .g-view { padding-inline: 16px; }
+  .d-tools :is(.label, .wide) { display: none; }
+  .d-tools .btn:has(.label) { width: 34px; padding: 0; }
 }
 
-/* Framed by the embed origin: that page's tab already names the app, and it owns the theme. Unlayered, so it wins over
-   the display of the two in chrome.css. */
-html.framed :is(.brand, .theme-btn) { display: none; }
+/* Framed by the embed origin: that page owns the background and the theme, so its colour runs through the whole app
+   and the steps above it are drawn as shades of it. What floats stays solid. */
+html.framed {
+  --surface-2: color-mix(in oklab, var(--fg) 5%, transparent);
+  --surface-3: color-mix(in oklab, var(--fg) 11%, transparent);
+  & #theme { display: none; }
+}
+html.framed:not(.full) .detail { background: none; }
 
-/* No sessions at all: the list has nothing to say, so the start screen takes its room. */
-.main.start { grid-template-columns: minmax(0, 1fr); }
-.main.start .rail { display: none; }
+/* No sessions at all: the start screen says it, not the list. */
+.main.start .list { visibility: hidden; }
 
 @media (max-width: 880px) {
   .main { grid-template-columns: minmax(0, 1fr); }
+  .rail { border-right: 0; }
   .main.show-detail .rail { display: none; }
   .main:not(.show-detail, .start) .detail { display: none; }
   .back { display: inline-flex; }
-  .d-tools { margin-left: 0; }
-  .keys-btn { display: none; }
-  .top-actions { margin-left: 0; }
+  .find kbd { display: none; }
+  /* The start screen goes under the sidebar's buttons. */
+  .main.start { grid-template-rows: auto minmax(0, 1fr); }
+  .main.start .list { display: none; }
+  .main.start .rail { grid-template-rows: auto auto; }
+  body:has(.main.start) #settings { inset: 152px auto auto 12px; }
 }
 
 /* A small screen gets the start form as the whole screen, one column, with Start pinned at the bottom. */
@@ -37,7 +48,7 @@ html.framed :is(.brand, .theme-btn) { display: none; }
 }
 
 /* Switching sessions: only the detail pane animates. The default whole-page cross-fade is turned off, so the
-   rail, the top bar and the row you just clicked stay put while the pane changes. Unlayered on purpose: these
+   sidebar and the row you just clicked stay put while the pane changes. Unlayered on purpose: these
    belong to the view-transition pseudo tree, not to any component. */
 ::view-transition-old(root),
 ::view-transition-new(root) { animation: none; }
@@ -45,18 +56,24 @@ html.framed :is(.brand, .theme-btn) { display: none; }
 ::view-transition-old(detail),
 ::view-transition-new(detail) { animation-duration: 160ms; }
 
-/* A link ending in &only (#session=<id>&only) shows that one session, for a page that frames it: the list, the top
-   bar and the session's own header go, and the tabs, the terminal and the message box fill the frame. The top bar
-   comes back only to say the connection is down. Unlayered like the rules above, so it wins over them. */
-html.solo .top:not(:has(#connection.down)) { display: none; }
-html.solo .top > :not(.top-actions), html.solo .top-actions > :not(#connection) { display: none; }
-html.solo .top { padding: var(--s2) 16px; }
-html.solo .app { padding: 0; row-gap: 0; }
-html.solo .banner { margin: var(--s2); }
-html.solo .main { grid-template-columns: minmax(0, 1fr); gap: 0; }
-html.solo .rail, html.solo .d-head { display: none; }
-html.solo :is(.tabs, .reply):empty { display: none; }
-html.solo .main .detail { display: grid; border: 0; border-radius: 0; box-shadow: none; }
+/* A link ending in &only (#session=<id>&only) shows that one session, for a page that frames it: the sidebar and the
+   session's own header go, and the tabs, the pane and the message box fill the frame. Unlayered like the rules above,
+   so it wins over them. */
+html.solo .main { grid-template-columns: minmax(0, 1fr); }
+html.solo .rail { display: none; }
+html.solo:not(.full) .d-head { display: none; }
+html.solo .tabs:empty { display: none; }
 /* Without its header the pane's rows are tabs, session, message box; an empty pane is one row. */
-html.solo .main .detail { grid-template-rows: auto minmax(72px, 1fr) minmax(0, auto); }
+html.solo:not(.full) .main .detail { display: grid; grid-template-rows: auto minmax(72px, 1fr) minmax(0, auto); }
 html.solo .main .detail.empty { grid-template-rows: minmax(0, 1fr); }
+
+/* Full screen: the open session's terminal over the whole page, its name and the way out above it. */
+html.full .main .detail {
+  display: grid; position: fixed; inset: 0; z-index: 40; grid-template-rows: auto minmax(0, 1fr);
+  background: var(--term-bg); view-transition-name: none;
+}
+html.full.margin .main .detail { inset: 24px; border-radius: var(--r-panel); box-shadow: 0 0 0 100vmax var(--scrim); }
+html.full .d-head { padding-block: 7px; background: var(--bg); }
+html.full .d-head h2 { font-size: var(--t-lg); }
+html.full :is(.tabs, .reply) { display: none; }
+@media (max-width: 880px) { html.full.margin .main .detail { inset: 8px; } }

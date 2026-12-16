@@ -17,7 +17,7 @@ The blocks, always in this order:
   an error, and one whose last reply ends with two or more numbered questions. The row says which, then the
   question, the error, or the command Claude wants to run. **Mark as done** in the session moves a stopped or
   finished one to Done without sending Claude anything.
-- **Pinned** — the sessions you pinned with **Pin** in the session header, whatever their state. A pinned session that needs you shows under Needs you until it is answered. **Unpin** puts it back
+- **Pinned** — the sessions you pinned with **Pin to top** in the session menu, whatever their state. A pinned session that needs you shows under Needs you until it is answered. **Unpin** puts it back
   in its state block. A session of a group stays in its group and has no Pin.
 - **Groups** — one block per group of sessions started together (see
   [Several repositories at once](#several-repositories-at-once)).
@@ -32,29 +32,33 @@ the header turns amber and the group moves above the other groups. Click the hea
 header still turns amber.
 
 A row is two lines: the title, the repository and how long it has been in its state, then what it waits on, runs or
-said last. Its left edge has the colour of its state. The branch is in the session header, and in the tooltip of the
-repository. The filters in the header
-(All, Needs you, Working, Done) narrow the list; the counts next to them are live.
+said last. The icon in front has the shape and the colour of its state, as the heading of the block does; a row that
+needs you is tinted amber, one that stopped with an error red. The branch is in the session menu, and in the tooltip
+of the repository.
 
 Sessions whose branch holds the same ticket id sit together inside their block. Click the ticket chip on a row, or
 press <kbd>t</kbd>, to narrow the list to that ticket and see how its sessions are split across the three states;
-press <kbd>t</kbd> again to clear it. Which id counts as a ticket is set by `ticket_pattern`, see
+press <kbd>t</kbd> again, or **Show all**, to clear it. Which id counts as a ticket is set by `ticket_pattern`, see
 [configuration.md](configuration.md).
 
-The filter box at the top of the list narrows it to rows whose repository, branch, ticket, title or text contains
-what you type. <kbd>/</kbd> focuses it; <kbd>Esc</kbd> clears it. In History the same box searches past
-conversations instead.
+## Searching
+
+**Search** at the top of the list, or <kbd>Ctrl</kbd>+<kbd>K</kbd> from anywhere, the terminal included, finds in one
+box: the sessions (by title, repository, ticket, branch or what they wait on), past conversations, your own actions
+for the open session, New session in a repository, the open session's tabs and menu, and the settings.
+<kbd>↑</kbd> <kbd>↓</kbd> move, <kbd>Enter</kbd> opens or does it, <kbd>Esc</kbd> closes. An action that asks first
+still asks.
 
 ## Answering
 
-The reply box under the selected session changes with its state:
+The reply box under the open session changes with its state:
 
 | State | What you get |
 |---|---|
 | Question | The options Claude offered, and free text |
 | Permission | Every choice Claude Code offers, such as Allow once, Always allow, or Deny, and free text that denies and says what to do instead |
 | Untrusted folder | Trust / Don't trust |
-| Working | A message box (Claude reads it after the current step) and Interrupt |
+| Working | A message box (Claude reads it after the current step) and Stop |
 | Idle or finished | A message box |
 | Stopped with an error | The error, **Mark as done**, and a message box |
 
@@ -80,7 +84,7 @@ With `screenshots` set ([configuration.md](configuration.md)), **Screenshot** (<
 attaches the newest image of that folder to your next message; the message carries its path, so the session opens
 the file itself.
 
-Your own buttons sit under the reply box and in the Actions menu, see [actions.md](actions.md). While a session
+Your own buttons sit under the reply box and in **Actions** of the session menu, see [actions.md](actions.md). While a session
 waits on a choice, the ones under the reply box step aside.
 
 Answers are typed into the session's tmux pane, so Claude sees exactly what it would see from the keyboard.
@@ -98,9 +102,12 @@ because you answered it in the terminal instead, the row goes back to what it sh
 
 ## Tabs
 
+- **Conversation** — what you and Claude said, as text, read from Claude Code's own transcript and kept up to date. The
+  commands and file reads between two messages are folded into one line; click it to see each with its output. A very
+  long conversation shows its last part.
 - **Terminal** — the session's live tmux pane: readable, scrollable and typeable, for anything the app's own
   controls don't cover. A URL in it opens in a new browser tab when clicked.
-- **Diff** — `git diff` against the merge base with the repository's default branch, including uncommitted and
+- **Changes** — `git diff` against the merge base with the repository's default branch, including uncommitted and
   untracked files. Its buttons:
   - **Commit N files** — asks for a message (it starts with the branch name) and commits exactly the files that are
     uncommitted, untracked ones included, with `git commit -- <paths>`. Refused while Claude is working.
@@ -114,9 +121,16 @@ because you answered it in the terminal instead, the row goes back to what it sh
   the messages they sent each other. **Close group** there closes all of them at once (click twice); the worktrees
   and branches stay.
 
-![The Terminal tab, then the session's change in the Diff tab](media/tabs.gif)
+![The Terminal tab, then the session's change in the Changes tab](media/tabs.gif)
 
-The session header also holds Pin, Rename, Open in IDE (with `ide` set) and Close.
+What a session waits on you for, and the message box, stay under whichever tab is open.
+
+**Full screen** in the header, or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>, puts the session's terminal over the
+whole page. **Leave a margin** keeps the page visible around it, **Fill the monitor** takes the whole screen, and
+**Exit** or the same keys bring the page back. <kbd>Esc</kbd> does not: it goes to Claude.
+
+The **…** menu in the header holds Rename, Pin to top, Open in IDE (with `ide` set), Show changes, Actions and Close
+session (click twice), and says the ticket, the branch, the folder and when the session started.
 
 ## Starting a session
 
@@ -177,18 +191,18 @@ running in tmux — see `claude-tmux` — can be answered like any other; the re
 
 ## History
 
-The **History** filter lists past conversations from Claude Code's own transcripts, searchable, with a preview and
-a Resume button that starts it again in tmux, where it rejoins the list. The search box matches the title, the
+**History** at the foot of the list shows past conversations from Claude Code's own transcripts, searchable; one opens
+as its Conversation, with a Resume button that starts it again in tmux, where it rejoins the list. The search box matches the title, the
 first prompt, the title the page gave the session that held the conversation, the repository, ticket, branch and
 folder.
 
 ## Alerts
 
 A desktop notification fires when a session starts to need you, which includes stopping with an error and finishing
-with questions; clicking it selects that session. **Alerts on** in the
-header turns them off. The browser asks for permission the first time.
+with questions; clicking it selects that session. **Alerts** in
+**Settings**, at the foot of the list, turns them off. The browser asks for permission the first time.
 
-**Sound off** in the header turns on a short two-note sound with each alert, for when you are away from the
+**Sound** in Settings turns on a short two-note sound with each alert, for when you are away from the
 screen. It is off by default and stays as you set it. After a reload, the browser allows sound only once you have
 clicked or pressed a key on the page.
 
@@ -196,10 +210,12 @@ A screen reader hears how many sessions need you each time that number changes.
 
 ## Keyboard
 
-<kbd>?</kbd> in the header shows the same list.
+**Settings**, **Keyboard shortcuts** shows the same list.
 
 | Key | Does |
 |---|---|
+| <kbd>Ctrl</kbd>+<kbd>K</kbd> | Search |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> | Full screen terminal, and back |
 | <kbd>↑</kbd> <kbd>↓</kbd>, <kbd>j</kbd> <kbd>k</kbd> | Move through the list |
 | <kbd>1</kbd>–<kbd>9</kbd> then <kbd>Enter</kbd> | Pick an answer or a permission choice (the digit only moves to it, so a stray key never answers) |
 | <kbd>Enter</kbd> | Jump to the reply box |
@@ -209,16 +225,16 @@ A screen reader hears how many sessions need you each time that number changes.
 | <kbd>.</kbd> | The Actions menu |
 | <kbd>Alt</kbd>+letter | The action with that `key` ([actions.md](actions.md#a-key-for-an-action)), also while typing |
 | <kbd>Alt</kbd>+<kbd>I</kbd> | Attach the newest screenshot |
-| <kbd>/</kbd> | Filter the list; <kbd>Esc</kbd> clears it |
+| <kbd>/</kbd> | Search |
 
 ## Linking to a session
 
 `#session=<id>` in the URL selects that session once it is loaded — useful for another local page that links to
 the session waiting on you.
 
-`#session=<id>&only` shows that session alone, for a page that frames it: no list, no top bar and no session
-header, so the tabs, the terminal and the message box fill the frame. The up and down keys do not leave the session.
-A session that is not there gets a message that says so. The top bar shows only when the connection is down.
+`#session=<id>&only` shows that session alone, for a page that frames it: no list and no session
+header, so the tabs, the conversation or terminal, and the message box fill the frame. The up and down keys do not leave the session.
+A session that is not there gets a message that says so. A line on top shows only when the connection is down.
 
 ## Restarts
 

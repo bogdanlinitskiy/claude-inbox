@@ -6,6 +6,8 @@ const short = repo => pageConfig.stripPrefix && repo.startsWith(pageConfig.strip
 const narrow = matchMedia('(max-width: 880px)');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
+const icon = (name, cls = '') => `<svg class="ico${cls ? ` ${cls}` : ''}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+
 function readSetting(key, fallback) {
   try {
     const v = localStorage.getItem('inbox.' + key);
