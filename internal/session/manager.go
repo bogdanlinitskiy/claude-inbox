@@ -240,6 +240,9 @@ type pending struct {
 	// retryEnter: the send ended with text and Enter, so one more Enter is safe to try.
 	retryEnter bool
 	retried    bool
+	// command is the slash command sent, if it was one. Many start no turn and fire no hook (/clear, /model), so
+	// what proves it arrived is that it left the input box.
+	command string
 	// An answer waits for menu, or for the trust screen, to leave the screen; seq is the state it answers.
 	menu  *answer.Menu
 	trust bool
@@ -250,8 +253,12 @@ func (p *pending) isAnswer() bool {
 	return p.menu != nil || p.trust
 }
 
-// stillOnScreen reports whether what the answer was for still shows, unchanged.
+// stillOnScreen reports whether what the answer was for still shows, unchanged, or the command still waits in the
+// input box.
 func (p *pending) stillOnScreen(screen string) bool {
+	if p.command != "" {
+		return answer.InputHolds(screen, p.command)
+	}
 	if p.trust {
 		return answer.IsTrustPrompt(screen)
 	}

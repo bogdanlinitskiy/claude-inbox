@@ -134,9 +134,18 @@ func Message(s state.Session, prompt string) ([]Step, error) {
 	if isMultiline(prompt) {
 		steps = append(steps, paste(prompt))
 	} else {
-		steps = append(steps, text(prompt))
+		steps = append(steps, text(closeMention(prompt)))
 	}
 	return append(steps, keys(keyEnter)), nil
+}
+
+// closeMention ends a prompt whose last word is a file mention with a space: while the mention is open, Claude Code
+// shows its own list of files, and Enter would pick from it instead of sending.
+func closeMention(prompt string) string {
+	if openMention.MatchString(prompt) {
+		return prompt + " "
+	}
+	return prompt
 }
 
 // Interrupt stops the running turn. It fires no hook; the caller records state.EventInterrupt.

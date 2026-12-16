@@ -11,6 +11,7 @@ import (
 	"net/http"
 
 	"github.com/bogdanlinitskiy/claude-inbox/internal/action"
+	"github.com/bogdanlinitskiy/claude-inbox/internal/complete"
 	"github.com/bogdanlinitskiy/claude-inbox/internal/gitdiff"
 	"github.com/bogdanlinitskiy/claude-inbox/internal/session"
 	"github.com/bogdanlinitskiy/claude-inbox/internal/store"
@@ -50,6 +51,8 @@ type Sessions interface {
 	Rename(id, title string) (session.Info, error)
 	Pin(id string, pinned bool) (session.Info, error)
 	Repos() ([]session.Repo, error)
+	Commands(p session.Place) ([]complete.Command, error)
+	Files(ctx context.Context, p session.Place, query string) ([]string, error)
 	Subscribe() (<-chan session.Change, func())
 	Attach(id string) ([]string, error)
 }
@@ -125,6 +128,8 @@ func New(cfg Config) *Server {
 	api.HandleFunc("GET /api/conversation/{id}/preview", s.preview)
 	api.HandleFunc("GET /api/conversation/{id}/messages", s.thread)
 	api.HandleFunc("GET /api/repos", s.repos)
+	api.HandleFunc("GET /api/commands", s.commands)
+	api.HandleFunc("GET /api/files", s.files)
 	api.HandleFunc("GET /api/config", s.pageConfig)
 	api.HandleFunc("GET /api/stream", s.stream)
 

@@ -32,6 +32,21 @@ func NoOptionNumber(screen string) (int, error) {
 	return 0, ErrNoMenuOnScreen
 }
 
+// InputHolds reports whether text is still in the input box. Past prompts in the scrollback start with the same mark,
+// so only the last one right under a rule counts. A long text wraps, so the box's first line may be its beginning.
+func InputHolds(screen, text string) bool {
+	lines := strings.Split(strings.ReplaceAll(screen, "\r", ""), "\n")
+	for i := len(lines) - 1; i > 0; i-- {
+		m := inputLine.FindStringSubmatch(lines[i])
+		if m == nil || !inputRule.MatchString(lines[i-1]) {
+			continue
+		}
+		typed := strings.TrimSpace(strings.ReplaceAll(m[1], "\u00a0", " "))
+		return typed != "" && strings.HasPrefix(text, typed)
+	}
+	return false
+}
+
 // IsTrustPrompt reports whether Claude Code is asking whether to trust the folder, which it does before any hook.
 func IsTrustPrompt(screen string) bool {
 	return strings.Contains(screen, trustQuestion)

@@ -62,6 +62,7 @@ function ask(s, kindClass, title, beside, body) {
 }
 
 const permissionTitle = p => (p.tool === 'Bash' ? 'Claude wants to run this command' : `Claude wants to use ${p.tool || 'a tool'}`);
+const MESSAGE_HINT = 'Message Claude, / for commands, @ for files';
 const OPEN_TERMINAL = '<div class="ask-acts"><button type="button" class="btn" data-act="open-terminal">Open the terminal</button></div>';
 
 // locked: an answer to this state is on its way, or found nothing left to answer; a second click would land in
@@ -191,9 +192,9 @@ function replyHtml(s) {
       return (st.stalled ? ask(s, 'k-unknown', 'No activity', '', `<p class="ask-text">${esc(STALLED_TEXT)}</p>${OPEN_TERMINAL}`) : '')
         + delivery + sendForm(s, 'Message Claude. It reads this after the current step', true);
     case 'done':
-      return failedHtml(s) + pointsHtml(s) + delivery + sendForm(s, needs(s) && !st.failed ? 'Or answer in your own words' : 'Message Claude', false);
+      return failedHtml(s) + pointsHtml(s) + delivery + sendForm(s, needs(s) && !st.failed ? 'Or answer in your own words' : MESSAGE_HINT, false);
     case 'idle':
-      return delivery + sendForm(s, 'Message Claude', false);
+      return delivery + sendForm(s, MESSAGE_HINT, false);
     default:
       return composer(s);
   }
@@ -240,7 +241,9 @@ function sendMessage(s, text) {
       sent(s, await api('POST', `/api/session/${encodeURIComponent(s.id)}/message`, { text }));
     } catch (err) {
       toast('Message not sent', errorText(err));
+      return;
     }
+    if (await opensScreen(s, text) && s.id === selectedId) showTab(s, 'terminal');
   });
 }
 

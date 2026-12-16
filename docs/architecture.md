@@ -93,6 +93,7 @@ hook path they were started with.
 | `internal/answer` | Turns an answer into a key sequence; reads menus and their numbers from a captured screen. Everything that depends on how Claude Code words and draws that screen is in `wording.go`, so a release that changes the output has one file to re-read. |
 | `internal/proc` | Finds the `claude` process of a discovered session and tells whether it still runs: `/proc` on Linux, `ps` on macOS. |
 | `internal/transcript` | Reads Claude Code's transcripts (`~/.claude/projects/<folder>/<id>.jsonl`) for History, Preview and the live Conversation tab. |
+| `internal/complete` | What a message can name: the slash commands of every source, and finding files by a few letters. |
 | `internal/gitdiff` | Default-branch detection, merge base, `--numstat`, patch, untracked files, worktrees; the Changes tab's commit, push and pull request. |
 | `internal/action` | The configured actions: validation, the `{input}` placeholder, and running a `run` action's command (own process group, timeout, output tail). |
 | `internal/server` | Routes, auth middleware, the SSE hub, session handlers, the terminal WebSocket. |
@@ -160,6 +161,13 @@ A sent message counts as delivered only when its `UserPromptSubmit` arrives. If 
 server sends `Enter` once more; if there is still none after another 3 s, the page shows "Not sent. Check the
 terminal."
 
+Many slash commands start no turn and fire no hook (`/clear`, `/model`). A message that starts with `/` therefore also
+counts as delivered when, after those 3 s, the input box on the screen no longer holds it. Only a command still in the
+box gets the second `Enter`: on a screen the command opened, it would pick an entry.
+
+A message that ends in a file mention (`@path`) is typed with a space after it. Without one, Claude Code's own file list
+is still open and takes the `Enter`.
+
 ## HTTP API
 
 All under `127.0.0.1:<port>` (default 7788). One session is `/api/session/{id}`, the list is `/api/sessions`.
@@ -196,6 +204,8 @@ Errors are `{message, code}`.
 | `GET /api/conversation/{id}/messages` | What was said and done in a conversation, live or past: `{version, entries, cut}`, the last 300 entries of the transcript's last 2 MB, oldest first. An entry is `user`, `claude`, `error` or `note` with `text`, or `tool` with `id`, `name`, `detail`, `output`, `done`, `failed`. With `?have=<version>`, 204 when nothing was written since; the page asks every 2 s while the Conversation tab is open. |
 | `GET /api/conversation/{id}/preview` | The first prompt, the last three prompts and Claude's last reply. |
 | `POST /api/conversation/{id}/resume` | `claude --resume <id>` in its folder as a new app session, with no prompt. `{id}` is the conversation's Claude id, or the id of the app session that last held it, listed or archived (404 when neither is known). An optional body `{model, effort, title}` starts it with `--model` and `--effort` (the values `POST /api/sessions` takes) and names it. 409 while it runs in a listed session or when its folder is gone. |
+| `GET /api/commands` | The slash commands a message can start with, `[{name, description, hint, source, screen}]`, for `?session=<id>` or, before a session starts, `?dir=<folder>`, which must be one `GET /api/repos` lists. See [Suggestions](#suggestions). |
+| `GET /api/files` | The files and folders (these end in `/`) that `?q=` finds in the same place, best first, at most 50. |
 | `GET /api/repos` | The folders a session can start in, in the start form's order, each with the `group` heading it is listed under: the repositories Claude ran in before (latest first), the workspaces, then the other repositories under the roots; or, with `repo_groups` configured, the groups' repositories and workspaces in config order, then the workspaces no group lists. |
 | `GET /api/config` | `{ide, pr, stripPrefix, embedOrigin, primaryActions, secondaryActions, presets, screenshots}`: which optional buttons the page shows (`pr`: `gh` is on PATH; `screenshots`: a folder is set), the prefix it leaves out of repository names, the origin that may frame it, the actions as `{label, kind, text, input, confirm, key, suggest}` (`kind` is `send` or `run`, `text` the prompt or command), and the start form's presets as configured. |
 | `GET /api/stream` | SSE: one message per state change, flagged `live`. |
@@ -349,6 +359,21 @@ Full screen (`fullscreen.js`) is the `full` class on `<html>`: the detail pane w
 page. The way into the monitor is the browser's Fullscreen API. Quick search (`quick.js`) builds its list from what the
 page holds each time it is typed in; it asks the server only for the repositories, once.
 
+### Suggestions
+
+`suggest.js` shows the list for a `/` at the start of a message and for an `@` word. It is one popover, placed on the
+box being typed in and moved into the dialog for the New session form. Commands are fetched once a minute per place and
+filtered in the page; files are asked for as you type.
+
+`internal/complete` collects the commands, and the first source of a name wins: `.claude/skills` and `.claude/commands`
+from the session's folder up to the repository's root, then `~/.claude`, then the plugins that
+`plugins/installed_plugins.json` lists and the settings enable, then the skills Claude Code listed to Claude in the
+transcript (`skill_listing`), then the built-in commands. Nothing on disk lists those, so `builtin.go` does. Its `screen`
+flag marks the ones whose answer shows only in the terminal. Files come from `git ls-files`, or from a bounded walk where
+the folder is no repository.
+
+### Actions and frames
+
 Actions: the primary chips render inside the composer, along the bottom of the reply box and beside its Send and
 Stop buttons (at most 60 drawn); `fitBar` keeps the ones of the first two rows, measured from the bar's own
 top, behind a "+N more" chip. A state with nothing to type into shows the same row on its own (`.composer.bare`). The menu (`#act-menu`, fixed, outside the
@@ -373,7 +398,7 @@ message, so it can tell which session they went to.
 | Events from internal agents | Ignored when `agent_id` is set. |
 | Interrupt and Deny fire no hook | The app appends `interrupt` or `denied` after sending the keys. |
 | Folder not trusted yet | Trust screen detected after start → Trust state; the page offers Trust / Don't trust. |
-| An Enter does not submit | Delivery is confirmed by `UserPromptSubmit`; one retry, then "Not sent. Check the terminal." |
+| An Enter does not submit | Delivery is confirmed by `UserPromptSubmit`, for a slash command also by the input box; one retry, then "Not sent. Check the terminal." |
 | Answered in the terminal instead of the app | `PostToolUse` moves the state on; a later app answer gets 409 because `seq` changed. |
 | tmux pane disappears without `SessionEnd` | The 5 s check appends `pane_gone` → Ended. |
 | Claude Code changes a payload | An unparsable `PermissionRequest` gives Unknown; the page shows "Unknown state" and the Terminal tab. Unknown event names are ignored. |

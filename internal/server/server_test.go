@@ -20,6 +20,7 @@ import (
 
 	"github.com/bogdanlinitskiy/claude-inbox/internal/action"
 	"github.com/bogdanlinitskiy/claude-inbox/internal/answer"
+	"github.com/bogdanlinitskiy/claude-inbox/internal/complete"
 	"github.com/bogdanlinitskiy/claude-inbox/internal/gitdiff"
 	"github.com/bogdanlinitskiy/claude-inbox/internal/session"
 	"github.com/bogdanlinitskiy/claude-inbox/internal/state"
@@ -161,6 +162,28 @@ func (f *fakeSessions) Preview(claudeSessionID string) (transcript.Preview, erro
 		}
 	}
 	return transcript.Preview{}, session.ErrNotFound
+}
+
+func (f *fakeSessions) Commands(p session.Place) ([]complete.Command, error) {
+	if err := f.place(p); err != nil {
+		return nil, err
+	}
+	return []complete.Command{{Name: "compact", Source: complete.SourceBuiltIn}}, nil
+}
+
+func (f *fakeSessions) Files(_ context.Context, p session.Place, query string) ([]string, error) {
+	if err := f.place(p); err != nil {
+		return nil, err
+	}
+	return []string{"docs/" + query + ".md"}, nil
+}
+
+func (f *fakeSessions) place(p session.Place) error {
+	if p.Session == "" {
+		return session.ErrInvalidRepo
+	}
+	_, err := f.Get(p.Session)
+	return err
 }
 
 func (f *fakeSessions) Thread(claudeSessionID, have string) (transcript.Thread, bool, error) {

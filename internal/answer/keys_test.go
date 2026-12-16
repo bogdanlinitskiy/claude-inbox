@@ -272,3 +272,16 @@ func TestChoice(t *testing.T) {
 	_, _, err = Choice(state.Session{Kind: state.KindDone}, manual, 0)
 	require.ErrorIs(t, err, ErrWrongState)
 }
+
+func TestMessageClosesAFileMentionAtItsEnd(t *testing.T) {
+	for prompt, typed := range map[string]string{
+		"look at @main.go":      "look at @main.go ",
+		`look at @"my file.go"`: `look at @"my file.go" `,
+		"@main.go is wrong":     "@main.go is wrong",
+		"mail me@example.com":   "mail me@example.com",
+	} {
+		steps, err := Message(state.Session{Kind: state.KindWorking}, prompt)
+		require.NoError(t, err)
+		assert.Equal(t, []Step{text(typed), keys(keyEnter)}, steps)
+	}
+}

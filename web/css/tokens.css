@@ -22,7 +22,7 @@
   --r-control: 7px; --r-panel: 10px; --r-pill: 999px;
 
   /* The measure of the conversation, the request and the message box, which share one column. */
-  --column: 800px;
+  --column: 960px;
 
   /* Type. Mono is only for code: commands, paths and patches. */
   --t-xs: 12.5px; --t-sm: 13.5px; --t-md: 15px; --t-lg: 16px; --t-xl: 19px;

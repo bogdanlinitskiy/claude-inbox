@@ -247,4 +247,27 @@
     & li span { margin-left: auto; flex: 0 1 auto; min-width: 60px; text-align: right; font-size: 14px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     & .none { color: var(--muted); cursor: default; }
   }
+
+  /* ---------- Suggestions while you type ---------- */
+  /* Placed by js/suggest.js on the message box it belongs to. */
+
+  .suggestions {
+    position: fixed; margin: 0; padding: 0; border: 0; overflow: hidden;
+    border-radius: var(--r-panel); background: var(--surface-1); color: var(--fg);
+    box-shadow: var(--pop-shadow), inset 0 0 0 1px var(--line-2);
+    &:popover-open { display: flex; flex-direction: column; }
+
+    & ul { flex: 0 1 auto; min-height: 0; max-height: 324px; margin: 0; padding: 5px; list-style: none; overflow: auto; overscroll-behavior: contain; }
+    & li {
+      display: flex; align-items: baseline; gap: 10px; padding: 6px 10px; cursor: pointer; scroll-margin: 5px;
+      border-radius: var(--r-control); font-size: var(--t-sm); color: var(--muted); white-space: nowrap;
+    }
+    & li:hover { background: var(--surface-2); }
+    & li[aria-selected="true"] { background: var(--surface-3); }
+    & b { flex: 0 1 auto; min-width: 0; max-width: 60%; overflow: hidden; text-overflow: ellipsis; font-weight: 600; font-size: var(--t-md); color: var(--fg); }
+    & i { flex: none; max-width: 30%; overflow: hidden; text-overflow: ellipsis; font-style: normal; }
+    & span { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    & small { flex: none; margin-left: auto; font-size: var(--t-xs); }
+    & p { flex: none; margin: 0; padding: 7px 15px; border-top: 1px solid var(--line); font-size: var(--t-xs); color: var(--muted); }
+  }
 }

@@ -50,6 +50,13 @@ var (
 	// warns about stands between the second rule and the question.
 	commandRule = regexp.MustCompile(`^[\s\x{00a0}]*╌{3,}[\s\x{00a0}]*$`)
 
+	// inputRule is the rule above the input box; a session's name can stand in it. inputLine is the box's first line.
+	inputRule = regexp.MustCompile(`^[\s\x{00a0}]*─{3,}`)
+	inputLine = regexp.MustCompile(`^[\s\x{00a0}]*❯[\s\x{00a0}]*(.*)$`)
+
+	// openMention is a file mention at the end of a prompt, @path or @"a path".
+	openMention = regexp.MustCompile(`(?:^|\s)@(?:\S*|"[^"]*")$`)
+
 	// scrollHint stands under a menu in a terminal too low for it: "↑ 2 more lines".
 	scrollHint = regexp.MustCompile(`^[\s\x{00a0}]*[↑↓]\s+\d+ more lines?`)
 

@@ -125,6 +125,19 @@ because you answered it in the terminal instead, the row goes back to what it sh
 
 What a session waits on you for, and the message box, stay under whichever tab is open.
 
+## Commands and files in a message
+
+Type <kbd>/</kbd> at the start of a message for the commands Claude Code has in that session, each with what it does
+and where it comes from: the project, your own skills and commands, a plugin, or Claude Code itself. Type <kbd>@</kbd>
+for the files and folders of the session's folder; files git ignores are left out. Keep typing to narrow the list.
+<kbd>↑</kbd> <kbd>↓</kbd> move, <kbd>Enter</kbd> or <kbd>Tab</kbd> fills the name in, <kbd>Esc</kbd> closes the list.
+Nothing is sent until you press <kbd>Enter</kbd> again or **Send**. It works the same in the first message of a new
+session.
+
+A command whose answer shows only in the terminal, such as `/model` or `/usage`, opens the Terminal tab once it is sent.
+The skills that come with Claude Code are listed after a session's first message. Commands of MCP servers are not
+listed; typed in full, they work.
+
 **Full screen** in the header, or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>, puts the session's terminal over the
 whole page. **Leave a margin** keeps the page visible around it, **Fill the monitor** takes the whole screen, and
 **Exit** or the same keys bring the page back. <kbd>Esc</kbd> does not: it goes to Claude.
@@ -220,6 +233,7 @@ A screen reader hears how many sessions need you each time that number changes.
 | <kbd>1</kbd>–<kbd>9</kbd> then <kbd>Enter</kbd> | Pick an answer or a permission choice (the digit only moves to it, so a stray key never answers) |
 | <kbd>Enter</kbd> | Jump to the reply box |
 | <kbd>Shift</kbd>+<kbd>Enter</kbd> | New line in the reply box |
+| <kbd>/</kbd> or <kbd>@</kbd> in a message | Pick a command or a file |
 | <kbd>Esc</kbd> | Leave the reply box |
 | <kbd>t</kbd> | Only this ticket, and back |
 | <kbd>.</kbd> | The Actions menu |

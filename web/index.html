@@ -77,6 +77,11 @@
 </div>
 <div class="menu" id="session-menu" popover aria-label="Session menu"></div>
 
+<div class="suggestions" id="suggest" popover="manual">
+  <ul id="suggest-list" role="listbox"></ul>
+  <p><kbd>↑</kbd> <kbd>↓</kbd> move, <kbd>Enter</kbd> fills it in, <kbd>Esc</kbd> closes</p>
+</div>
+
 <div class="keys" id="keys" popover aria-label="Keyboard shortcuts">
   <h3>Keyboard shortcuts</h3>
   <dl>
@@ -86,6 +91,7 @@
     <dt><kbd>1</kbd> to <kbd>9</kbd>, then <kbd>Enter</kbd></dt><dd>Pick an answer</dd>
     <dt><kbd>Enter</kbd></dt><dd>Type a message</dd>
     <dt><kbd>Shift</kbd> <kbd>Enter</kbd></dt><dd>New line</dd>
+    <dt><kbd>/</kbd> or <kbd>@</kbd> in a message</dt><dd>Pick a command or a file</dd>
     <dt><kbd>Esc</kbd></dt><dd>Leave the message box</dd>
     <dt><kbd>t</kbd></dt><dd>Only this ticket, and back</dd>
     <dt><kbd>.</kbd></dt><dd>Actions menu</dd>
@@ -186,6 +192,7 @@
 <script src="js/new-session.js"></script>
 <script src="js/history.js"></script>
 <script src="js/start.js"></script>
+<script src="js/suggest.js"></script>
 <script src="js/fullscreen.js"></script>
 <script src="js/quick.js"></script>
 <script src="js/keyboard.js"></script>
