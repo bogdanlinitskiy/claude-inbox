@@ -4,6 +4,7 @@ package state
 
 import (
 	"encoding/json"
+	"strings"
 	"time"
 
 	"github.com/bogdanlinitskiy/claude-inbox/internal/store"
@@ -41,12 +42,29 @@ const (
 	// EventStalled: a working session of a group has fired no hook for a while; it may have lost its connection,
 	// which no hook reports. The payload is SeqPayload.
 	EventStalled = "stalled"
+	// EventPermissionChoices: the entries of the permission menu on the screen, which no hook reports; the payload
+	// is ChoicesPayload. It adds to the state the hook gave, so Seq stays: an answer chosen meanwhile is not stale.
+	EventPermissionChoices = "permission_choices"
+	// EventReviewed: the user marked a finished turn as done, so it stops waiting on them; the payload is SeqPayload.
+	EventReviewed = "reviewed"
 )
 
 // SeqPayload names the state an app event is about. The event changes nothing once the session has moved on, so
 // it cannot touch what the session asks next.
 type SeqPayload struct {
 	Seq int `json:"seq"`
+}
+
+// ChoicesPayload is the permission menu the session with Seq shows, and what Claude Code warns about above it.
+type ChoicesPayload struct {
+	Seq     int      `json:"seq"`
+	Choices []Option `json:"choices"`
+	Warning *Warning `json:"warning,omitempty"`
+}
+
+// TrustPayload is what Claude Code warns about on the trust screen. Events from before it was read have none.
+type TrustPayload struct {
+	Warning *Warning `json:"warning,omitempty"`
 }
 
 const (
@@ -90,6 +108,20 @@ type Permission struct {
 	Description string `json:"description"`
 }
 
+// Call is one tool call: the tool, its most telling field (as Permission.Detail) and what it is for, in Claude's
+// words, when the tool takes a description (Bash does).
+type Call struct {
+	Tool        string `json:"tool"`
+	Detail      string `json:"detail"`
+	Description string `json:"description,omitempty"`
+}
+
+// Warning is what Claude Code itself warns about next to a prompt, read off the screen.
+type Warning struct {
+	Text  string   `json:"text"`
+	Items []string `json:"items,omitempty"`
+}
+
 type Session struct {
 	Kind            Kind
 	Since           time.Time
@@ -97,10 +129,22 @@ type Session struct {
 	ClaudeSessionID string
 	PermissionMode  string
 	Activity        string
-	Questions       []Question
-	Permission      *Permission
-	LastMessage     string
-	Failed          bool
+	// Command is the Bash command that runs, when Activity is about one.
+	Command string
+	// Description is what the running call is for, in Claude's words, when it gave one.
+	Description string
+	// Last is the call that finished last, while the session works on to the next: what it did between two steps.
+	Last       *Call
+	Questions  []Question
+	Permission *Permission
+	// Choices are the entries of the permission menu, numbered from 1, once they were read off the screen.
+	Choices []Option
+	// Warning is what Claude Code warns about next to a permission or on the trust screen.
+	Warning     *Warning
+	LastMessage string
+	Failed      bool
+	// Reviewed: the user marked this finished turn as done.
+	Reviewed bool
 	// FromScreen: the question was read from the screen; no hook reported it.
 	FromScreen bool
 	// Stalled: the session is working but has been silent too long. The next event of any kind clears it.
@@ -114,9 +158,15 @@ func New(startedAt time.Time) Session {
 	return Session{Kind: KindIdle, Since: startedAt}
 }
 
-// NeedsYou reports whether the session is waiting for an answer from the user, or for a look at its terminal.
-func (s Session) NeedsYou() bool {
+// Blocked reports whether the session cannot go on without the user: a menu is on its screen, or it went silent.
+func (s Session) Blocked() bool {
 	return s.Kind == KindTrust || s.Kind == KindQuestion || s.Kind == KindPermission || s.Stalled
+}
+
+// NeedsYou reports whether the session waits on the user: it is blocked, or its turn ended on an error or with
+// questions and the user has not marked it as done.
+func (s Session) NeedsYou() bool {
+	return s.Blocked() || (s.Kind == KindDone && !s.Reviewed && (s.Failed || len(s.points()) > 0))
 }
 
 type payload struct {
@@ -162,7 +212,25 @@ func Apply(s Session, rec store.Record) Session {
 func applyAppEvent(s Session, rec store.Record) Session {
 	switch rec.Event {
 	case EventTrustPrompt:
-		return become(s, KindTrust)
+		next := become(s, KindTrust)
+		var p TrustPayload
+		if len(rec.Payload) > 0 && json.Unmarshal(rec.Payload, &p) == nil {
+			next.Warning = p.Warning
+		}
+		return next
+	case EventPermissionChoices:
+		var p ChoicesPayload
+		if s.Kind != KindPermission || json.Unmarshal(rec.Payload, &p) != nil || p.Seq != s.Seq {
+			return s
+		}
+		s.Choices, s.Warning = p.Choices, p.Warning
+		return s
+	case EventReviewed:
+		if !forSeq(s, rec) || s.Kind != KindDone {
+			return s
+		}
+		s.Reviewed = true
+		return s
 	case EventInterrupt, EventDenied:
 		if s.Kind == KindEnded {
 			return s
@@ -202,7 +270,7 @@ func forSeq(s Session, rec store.Record) bool {
 // waits on.
 func screenPrompt(s Session, rec store.Record) Session {
 	var q Question
-	if s.Kind == KindEnded || (s.NeedsYou() && !s.FromScreen) || json.Unmarshal(rec.Payload, &q) != nil || len(q.Options) == 0 {
+	if s.Kind == KindEnded || (s.Blocked() && !s.FromScreen) || json.Unmarshal(rec.Payload, &q) != nil || len(q.Options) == 0 {
 		return s
 	}
 	before := s
@@ -264,11 +332,24 @@ func applyHook(s Session, rec store.Record) Session {
 	}
 
 	switch p.HookEventName {
-	case hookUserPromptSubmit, hookPostToolUse, hookPostToolUseFailure, hookPermissionDenied:
+	case hookUserPromptSubmit:
+		// A prompt queued while Claude works does not stop the tool that runs.
+		if s.Kind == KindWorking {
+			s.Stalled = false
+			return s
+		}
 		return become(s, KindWorking)
+	case hookPostToolUse, hookPostToolUseFailure, hookPermissionDenied:
+		next := become(s, KindWorking)
+		next.Last = callOf(p)
+		return next
 	case hookPreToolUse:
 		next := become(s, KindWorking)
 		next.Activity = activityOf(p)
+		next.Command = commandOf(p)
+		if c := callOf(p); c != nil {
+			next.Description = c.Description
+		}
 		return next
 	case hookPermissionRequest:
 		return permissionRequest(s, p)
@@ -342,6 +423,27 @@ func activityOf(p payload) string {
 	return p.ToolName
 }
 
+// callOf is the call a tool hook reports; nil without one.
+func callOf(p payload) *Call {
+	var input map[string]any
+	if p.ToolName == "" || json.Unmarshal(p.ToolInput, &input) != nil {
+		return nil
+	}
+	description, _ := input["description"].(string)
+	return &Call{Tool: p.ToolName, Detail: detailOf(p.ToolName, input, p.ToolInput), Description: truncate(description)}
+}
+
+// commandOf is the command of a Bash call on one line; "" for any other tool.
+func commandOf(p payload) string {
+	var input struct {
+		Command string `json:"command"`
+	}
+	if p.ToolName != toolBash || json.Unmarshal(p.ToolInput, &input) != nil {
+		return ""
+	}
+	return truncate(strings.Join(strings.Fields(input.Command), " "))
+}
+
 func detailOf(tool string, input map[string]any, raw json.RawMessage) string {
 	keys := []string{"file_path", "url", "path", "pattern"}
 	if tool == toolBash {
@@ -366,7 +468,10 @@ func truncate(text string) string {
 func sameVisibleState(a, b Session) bool {
 	if a.Kind != b.Kind || a.Activity != b.Activity || a.LastMessage != b.LastMessage || a.Failed != b.Failed ||
 		a.PermissionMode != b.PermissionMode || a.ClaudeSessionID != b.ClaudeSessionID || a.FromScreen != b.FromScreen ||
-		a.Stalled != b.Stalled {
+		a.Stalled != b.Stalled || a.Command != b.Command || a.Description != b.Description || a.Reviewed != b.Reviewed {
+		return false
+	}
+	if (a.Last == nil) != (b.Last == nil) || (a.Last != nil && *a.Last != *b.Last) {
 		return false
 	}
 	if (a.Permission == nil) != (b.Permission == nil) || (a.Permission != nil && *a.Permission != *b.Permission) {

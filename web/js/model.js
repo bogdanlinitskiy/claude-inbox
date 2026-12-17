@@ -4,10 +4,20 @@ const needs = s => s.state.needsYou;
 const group = s => (needs(s) ? 'needs' : s.state.kind === 'working' ? 'working' : 'done');
 // The rail is these blocks, in this order. Blocked sessions are the reason the app exists, so they are always
 // the top of the list rather than wherever their ticket happens to sort; a pinned one too, until it is answered.
-const BLOCK = { needs: 'Needs you', pinned: 'Pinned', working: 'Working', done: 'Done' };
-const BLOCK_ORDER = ['needs', 'pinned', 'working', 'done'];
+// Idle has a block of its own, last: a session waiting for a new prompt has nothing done to show.
+const BLOCK = { needs: 'Needs you', pinned: 'Pinned', working: 'Working', done: 'Done', idle: 'Idle' };
+const BLOCK_ORDER = ['needs', 'pinned', 'working', 'done', 'idle'];
 // block is the rail block a row sits in. A session of a group sits in its group's block instead.
-const block = s => (needs(s) ? 'needs' : s.pinned ? 'pinned' : group(s));
+const block = s => (needs(s) ? 'needs' : s.pinned ? 'pinned' : s.state.kind === 'idle' ? 'idle' : group(s));
+
+// stateOf is how a session's state is named and coloured: its kind, or what a finished turn left for you.
+function stateOf(s) {
+  const st = s.state;
+  if (st.stalled) return STALLED;
+  if (st.kind === 'done' && st.failed) return needs(s) ? FAILED : FAILED_SEEN;
+  if (st.kind === 'done' && needs(s)) return { label: `${st.points.length} questions`, cls: 's-wait', icon: 'question' };
+  return KIND[st.kind] || KIND.unknown;
+}
 
 function summary(s) {
   const st = s.state;
@@ -16,23 +26,22 @@ function summary(s) {
     case 'permission': return st.permission ? `${st.permission.tool}: ${st.permission.detail}` : 'Asks for permission';
     case 'trust': return 'Asks whether to trust this folder';
     case 'unknown': return 'Waiting on something the app does not recognize. Check the terminal.';
-    case 'working': return st.stalled ? STALLED_TEXT : st.activity || 'Working';
-    case 'done': return st.lastMessage || 'Finished';
+    case 'working': return st.stalled ? STALLED_TEXT : st.activity || lastStep(st.last) || 'Working';
+    case 'done': return (!st.failed && needs(s) && st.points[0].text) || st.lastMessage || 'Finished';
     case 'idle': return 'Waiting for a prompt';
     default: return 'Ended';
   }
 }
 
-const shown = s => (filter === 'all' || group(s) === filter)
-  && (!ticketFilter || (s.ticket || '') === ticketFilter)
-  && matches(s);
-
-// matches tests the typed text against the fields a row puts on screen, so what you read is what you search.
-function matches(s) {
-  if (!query) return true;
-  return [s.title, s.repo, s.branch, s.ticket, summary(s)]
-    .some(v => v && v.toLowerCase().includes(query));
+// lastStep says the call a working session finished last, between two steps: "Last: wrote progress.md".
+function lastStep(call) {
+  if (!call) return '';
+  const [verb] = wordsOf(call.tool);
+  const detail = FILE_TOOLS.includes(call.tool) ? call.detail.split('/').at(-1) : call.detail.split('\n')[0];
+  return `Last: ${call.description || `${verb.charAt(0).toLowerCase()}${verb.slice(1)} ${detail}`}`;
 }
+
+const shown = s => !ticketFilter || (s.ticket || '') === ticketFilter;
 
 // cluster keys a session by ticket, so rows on one ticket sort together. A session without a ticket is its
 // own cluster and so sorts on its own recency; the prefix keeps those keys out of the ticket space.
@@ -66,7 +75,7 @@ function ordered() {
 // sessionGroups are the groups started together (New session, Multi), each one block of the rail between Needs
 // you and Working. A member stays in its group whatever its state; a group with a member that needs you comes
 // first and says so in its header, so a blocked session is still seen at the top. Inside a group the coordinator
-// leads, then the repositories by name. counts covers every member; list only the ones the filters let through.
+// leads, then the repositories by name. counts covers every member; list only those on the ticket the list is narrowed to.
 function sessionGroups() {
   const byId = new Map();
   for (const s of sessions.values()) {
@@ -99,7 +108,7 @@ function railBlocks() {
 
 // listed is every row on screen, top to bottom.
 function listed() {
-  if (filter === 'history') return pastList();
+  if (showHistory) return pastList();
   return railBlocks().flatMap(b => b.list);
 }
 
@@ -128,7 +137,7 @@ function apply(change) {
     tabs.delete(info.id);
     drafts.delete(info.id);
     if (selectedId === info.id) {
-      // A session that ended stays on screen as its History entry, with Preview and Resume.
+      // A session that ended stays on screen as its History entry, with Resume.
       if (info.claudeSessionId) {
         selectedId = info.claudeSessionId;
         loadPast();

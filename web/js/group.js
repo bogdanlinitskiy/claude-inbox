@@ -35,7 +35,7 @@ function paintGroup(s) {
   const members = sessionGroups().find(g => g.id === s.group)?.members
     || [...sessions.values()].filter(m => m.group === s.group);
   const roster = members.map(m => {
-    const k = m.state.stalled ? STALLED : KIND[m.state.kind] || KIND.unknown;
+    const k = stateOf(m);
     return `<button type="button" class="g-member" data-pick="${esc(m.id)}" aria-current="${m.id === s.id}">
       <span class="g-who"><b>${esc(m.tmuxName)}</b><small>${esc(m.role)} · ${esc(m.dir)}</small></span>
       <span class="state ${k.cls}">${k.label}</span>

@@ -5,7 +5,7 @@
 const THEME_CYCLE = { system: 'dark', dark: 'light', light: 'system' };
 const THEME_LABEL = { system: 'Auto', dark: 'Dark', light: 'Light' };
 // In a frame the host owns the theme. A choice stored for the standalone page says nothing about the page
-// we are embedded in, and the toggle is hidden there, so it could not be corrected from inside the frame.
+// we are embedded in, and the setting is hidden there, so it could not be corrected from inside the frame.
 const inFrame = window.self !== window.top;
 let themeChoice = 'system';
 if (!inFrame) {
@@ -29,15 +29,17 @@ function applyTheme() {
   if (themeChoice === 'system') delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = themeChoice;
   const btn = $('#theme');
-  btn.textContent = THEME_LABEL[themeChoice];
+  $('.val', btn).textContent = THEME_LABEL[themeChoice];
   btn.title = themeChoice === 'system' ? 'Theme: follows your system' : `Theme: always ${themeChoice}`;
 }
 
-$('#theme').addEventListener('click', () => {
-  themeChoice = THEME_CYCLE[themeChoice];
+function setTheme(choice) {
+  themeChoice = choice;
   try { localStorage.setItem('inbox-theme', themeChoice); } catch { /* private window */ }
   applyTheme();
-});
+}
+
+$('#theme').addEventListener('click', () => setTheme(THEME_CYCLE[themeChoice]));
 applyTheme();
 
 // Framed by the embed origin, the page follows that page's theme and lets its background show through. Messages

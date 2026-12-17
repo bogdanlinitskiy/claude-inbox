@@ -1,225 +1,126 @@
 @layer rail {
-  /* One panel: the search box on top, outside the scroller, so the scrollbar starts under it and redrawing rows
-     never takes the caret. */
+  /* The sidebar: what you reach for on top, the sessions by state, what you set once at the foot. Only the list
+     scrolls, and redrawing it never takes the caret of the History search. */
   .rail {
-    min-height: 0; overflow: hidden;
-    display: grid; grid-template-rows: auto minmax(0, 1fr);
-    background: var(--surface-1);
-    border: 1px solid var(--line); border-radius: var(--r-panel);
-    box-shadow: var(--lift-1);
+    min-height: 0; min-width: 0; overflow: hidden;
+    display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+    border-right: 1px solid var(--line);
+  }
+  .rail-head {
+    display: grid; gap: 8px; padding: 12px 12px 8px;
+
+    & .find {
+      display: flex; align-items: center; gap: 9px; min-height: 36px; padding: 0 9px 0 10px;
+      border: 1px solid var(--line-2); border-radius: var(--r-control); background: none; color: var(--muted);
+      font: 400 var(--t-md) var(--font-ui); text-align: left;
+      &:hover { background: var(--surface-2); color: var(--fg); }
+      & kbd { margin-left: auto; }
+    }
+    & input {
+      width: 100%; min-height: 36px; padding: 0 11px;
+      border: 1px solid var(--line-2); border-radius: var(--r-control); background: none;
+      &::placeholder { color: var(--muted); opacity: 1; }
+    }
+  }
+  .rail-foot {
+    display: flex; gap: 4px; padding: 8px 10px calc(10px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--line);
   }
 
-  /* One scrolling surface with sticky group headers — not cards inside cards. */
   .list {
-    min-height: 0; overflow: auto;
-    scrollbar-gutter: stable; overscroll-behavior: contain;
-    display: grid; align-content: start;
-    /* The rail answers to its own width, not the window's: it is a resizable split and it is embeddable. */
-    container: rail / inline-size;
+    position: relative;
+    min-height: 0; overflow: auto; overscroll-behavior: contain;
+    display: grid; align-content: start; gap: 2px; padding: 0 8px 16px;
   }
+  .group { display: grid; gap: 2px; }
 
-  /* Too narrow for the branch to say anything: six characters and an ellipsis is worse than nothing, and the
-     detail header carries it anyway. */
-  @container rail (max-width: 380px) {
-    .row-branch { display: none; }
-    /* The split across the states is the readout; the total is implied by it. */
-    .scope .scope-n { display: none; }
-  }
-
-  .group { display: contents; }
-
+  /* A state names its block in its own colour. */
   .g-head {
-    position: sticky; top: 0; z-index: 2;
-    display: flex; align-items: center; gap: 9px;
-    padding: 9px 14px 7px;
-    background: color-mix(in oklab, var(--surface-1) 86%, transparent);
-    backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
-    border-bottom: 1px solid var(--line);
-    font: 600 var(--t-xs) var(--font-mono); letter-spacing: 0.03em; color: var(--faint);
-
-    & .tid { color: var(--muted); }
-    & .g-title {
-      flex: 1; min-width: 0; font: 500 var(--t-xs) var(--font-ui); color: var(--faint);
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
-    & .g-count { font-variant-numeric: tabular-nums; white-space: nowrap; }
-
-    /* A state block names itself in its own colour, with the same dot the filters use. */
-    & .g-label {
-      flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 7px;
-      font: 650 var(--t-xs) var(--font-mono); letter-spacing: 0.04em; color: var(--tone);
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-
-      &::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--tone); flex: none; }
-    }
+    --tone: var(--muted);
+    display: flex; justify-content: space-between; gap: 10px; padding: 14px 10px 4px;
+    color: var(--tone); font: 650 var(--t-sm) var(--font-ui); font-variant-numeric: tabular-nums;
   }
+  .g-needs { --tone: var(--wait); }
+  .g-working { --tone: var(--work); }
+  .g-done { --tone: var(--done); }
 
-  .g-head { --tone: var(--muted); }
-  .g-head.g-needs { --tone: var(--wait); }
-  .g-head.g-working { --tone: var(--work); }
-  .g-head.g-done { --tone: var(--done); }
-
-  /* The ticket view's readout, above the blocks. It outranks the block headings, which stick beneath it. */
+  /* One ticket's sessions, when the list is narrowed to it. */
   .scope {
-    position: sticky; top: 0; z-index: 3;
-    display: flex; align-items: center; gap: var(--s2); height: 38px; padding: 0 14px;
-    background: var(--surface-2);
-    border-bottom: 1px solid var(--line-2);
-
-    & .tid { font: 650 var(--t-sm) var(--font-mono); color: var(--fg); }
-    & .scope-n { font: 500 var(--t-xs) var(--font-mono); color: var(--faint); white-space: nowrap; }
-    & .scope-mix {
-      flex: 1; min-width: 0; font: 500 var(--t-xs) var(--font-ui); color: var(--muted);
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
-    & .scope-x {
-      flex: none; padding: 3px 9px;
-      border: 1px solid var(--line-2); border-radius: var(--r-pill);
-      background: var(--surface-1); color: var(--muted); font: 600 var(--t-xs) var(--font-ui);
-      &:hover { color: var(--fg); border-color: var(--accent); }
-    }
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 8px;
+    margin-top: 8px; padding: 8px 8px 8px 12px; border: 1px solid var(--line-2); border-radius: var(--r-control);
+    & b { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    & span { grid-column: 1; font-size: var(--t-sm); color: var(--muted); }
+    & button { grid-column: 2; grid-row: 1 / span 2; }
   }
-  .list:has(.scope) .g-head { top: 38px; }
 
+  /* A row is two lines next to the icon of its state. The icon, its colour and the heading name the state; a tint is
+     kept for the rows that wait on you, so those are what you see first. */
   .row {
-    --tone: transparent;
-    position: relative; display: grid; gap: 3px; width: 100%; text-align: left;
-    border: 0; border-bottom: 1px solid var(--line);
+    --tone: var(--muted);
+    display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 0 10px; width: 100%; text-align: left;
+    padding: 8px 10px 9px; border: 0; border-radius: var(--r-control);
     background: transparent; color: inherit;
-    padding: 10px 14px 11px 16px;
     transition: background-color 120ms ease;
 
-    /* The bar on the left carries the state, so it reads from across the screen. */
-    &::before { content: ""; position: absolute; inset-block: 0; left: 0; width: 3px; background: var(--tone); }
-    &:hover { background: color-mix(in oklab, var(--fg) 4%, transparent); }
-    &[aria-current="true"] {
-      background: var(--surface-2);
-      box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 45%, transparent);
-      &::before { background: var(--accent); }
-    }
+    & > .ico { margin-top: 2px; color: var(--tone); }
+    &:hover { background: var(--surface-2); }
+    &:focus-visible { outline-offset: -2px; }
+    &[aria-current="true"] { background: var(--surface-3); }
   }
-
-  /* Needs you: a steady amber edge and a quiet tint. The row flashes twice when it arrives and then holds —
-     a permanent pulse is at its most distracting exactly while you are reading the question. */
-  .row.r-needs {
-    --tone: var(--wait);
-    background: color-mix(in oklab, var(--wait) 7%, transparent);
-    animation: land 1.1s ease-out 2;
-    &::before { box-shadow: 0 0 10px -1px var(--wait); }
-    & .row-text { color: var(--fg); font-weight: 500; }
+  .r-needs { --tone: var(--wait); --tint: var(--wait-tint); --tint-2: var(--wait-tint-2); }
+  .r-fail { --tone: var(--fail); --tint: var(--fail-tint); --tint-2: var(--fail-tint-2); }
+  .r-work { --tone: var(--work); & > .ico { animation: spin 1.1s linear infinite; } }
+  .r-done { --tone: var(--done); }
+  .row:is(.r-needs, .r-fail) {
+    background: var(--tint);
+    &:hover { background: color-mix(in oklab, var(--tint), var(--tint-2) 40%); }
+    &[aria-current="true"] { background: var(--tint-2); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--tone) 45%, transparent); }
   }
-  @keyframes land { 40% { background-color: color-mix(in oklab, var(--wait) 22%, transparent); } }
+  /* It flashes twice as it starts waiting, then holds: a permanent pulse distracts exactly while you read. */
+  .row.r-needs { animation: land 1.1s ease-out 2; }
+  @keyframes land { 40% { background-color: var(--wait-tint-2); } }
 
-  /* Working: one hairline sweep along the bottom edge. */
-  .row.r-work {
-    --tone: color-mix(in oklab, var(--work) 70%, transparent);
-    &::after {
-      content: ""; position: absolute; left: 16px; right: 14px; bottom: -1px; height: 1.5px;
-      background: linear-gradient(90deg, transparent, var(--work), transparent) 0 0 / 45% 100% no-repeat;
-      animation: sweep 1.9s ease-in-out infinite;
-    }
-  }
-  @keyframes sweep { from { background-position: -50% 0; } to { background-position: 150% 0; } }
-
-  .row.r-done { --tone: color-mix(in oklab, var(--done) 55%, transparent); }
-  .row.r-ended {
-    opacity: 0.55;
-    &:hover, &[aria-current="true"] { opacity: 1; }
-  }
-
-  .row-top { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
-  .repo { flex: none; font-weight: 650; letter-spacing: -0.01em; }
-
-  /* A live row leads with its title: one line, cut with an ellipsis, sized to the rail's width. */
-  .row-head { display: flex; align-items: baseline; gap: var(--s2); min-width: 0; }
-  .row-title {
-    flex: 0 1 auto; min-width: 0;
-    font-size: clamp(var(--t-md), 4cqi, var(--t-lg)); font-weight: 650; letter-spacing: -0.01em;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
-  .row-repo { flex: none; font: 600 var(--t-xs) var(--font-ui); color: var(--muted); white-space: nowrap; }
-
-  /* The branch holds the width the state pill used to take. It is the one fact you act on outside the app,
-     so it ellipsises rather than wrapping the strip. */
-  .row-branch {
-    flex: 0 1 auto; min-width: 0;
-    font: 500 var(--t-xs) var(--font-mono); color: var(--faint);
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
-
-  /* Only on a ticket that has more than one live session. Neutral until you reach for it: the accent belongs
-     to the mark and to one button per view. */
-  .row-tix {
-    flex: none; padding: 1px 8px; border-radius: var(--r-pill);
-    border: 1px solid var(--line-2); background: var(--surface-2);
-    font: 600 var(--t-xs) var(--font-mono); color: var(--muted); white-space: nowrap;
-    transition: color 120ms ease, border-color 120ms ease;
-
-    &:hover { color: var(--accent); border-color: color-mix(in oklab, var(--accent) 55%, transparent); }
-  }
-  .age { margin-left: auto; font: 500 var(--t-xs) var(--font-mono); font-variant-numeric: tabular-nums; color: var(--faint); white-space: nowrap; }
+  .row-main { display: grid; min-width: 0; }
+  .row-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+  .row-title { flex: 0 1 auto; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row-repo { flex: 0 100 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-sm); color: var(--muted); }
+  .age { margin-left: auto; font-size: var(--t-sm); font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
   .row-text {
-    min-width: 0; font-size: var(--t-sm); color: var(--muted);
-    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-    overflow-wrap: anywhere;
+    min-width: 0; font-size: var(--t-sm); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    & .k { margin-right: 5px; font-weight: 650; color: var(--tone); }
+    & code { font-size: var(--t-sm); }
   }
-  .row-flag { font: 600 var(--t-xs) var(--font-ui); color: var(--fail); }
-  .row-tag { font: 500 var(--t-xs) var(--font-mono); color: var(--faint); white-space: nowrap; }
+  .row:is(.r-needs, .r-fail) .row-text { color: var(--fg); }
+  .row-flag { font-size: var(--t-sm); font-weight: 600; color: var(--fail); white-space: nowrap; }
+  .row-tag { font-size: var(--t-sm); color: var(--muted); white-space: nowrap; }
+  /* Only on a ticket that has more than one live session. */
+  .row-tix {
+    flex: none; padding: 0 6px; border-radius: 4px; border: 1px solid var(--line-2);
+    font-size: var(--t-xs); font-weight: 600; color: var(--muted); white-space: nowrap;
+    &:hover { color: var(--fg); border-color: var(--fg); }
+  }
 
   /* A group started together: one header over its rows. It turns amber, folded or not, while one of them needs
      you, because a blocked member stays inside its group rather than moving to Needs you. */
   .gg-head {
-    position: sticky; top: 0; z-index: 2;
-    display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 2px var(--s2);
-    width: 100%; padding: 9px 14px 8px; text-align: left;
-    border: 0; border-bottom: 1px solid var(--line);
-    background: var(--surface-2); color: inherit;
-    box-shadow: inset 3px 0 0 var(--line-2);
+    display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 0 10px; width: 100%;
+    margin-top: 10px; padding: 6px 10px; text-align: left;
+    border: 0; border-radius: var(--r-control); background: none; color: inherit;
 
-    &:hover { background: var(--surface-3); }
-    & .gg-chev::before { transition: rotate 120ms ease; }
-    &[aria-expanded="false"] .gg-chev::before { rotate: 0deg; }
-    & .gg-tid { font: 650 var(--t-sm) var(--font-mono); }
-    & .gg-title { min-width: 0; font-size: var(--t-xs); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    & .gg-n { font: 600 var(--t-xs) var(--font-mono); color: var(--faint); }
-    & .gg-mix {
-      grid-column: 2 / -1; min-width: 0; font: 500 var(--t-xs) var(--font-mono); color: var(--faint);
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
-    & .gg-mix b { color: var(--wait); font-weight: 650; }
+    &:hover { background: var(--surface-2); }
+    &:focus-visible { outline-offset: -2px; }
+    & .ico { margin-top: 2px; color: var(--muted); transition: rotate 140ms ease; }
+    &[aria-expanded="true"] .ico { rotate: 90deg; }
+    & b { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    & .gg-mix { grid-column: 2; font-size: var(--t-sm); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    &.gg-wait { & b, & .ico { color: var(--wait); } & .gg-mix b { color: var(--wait); } }
   }
-  .gg-head.gg-wait {
-    background: color-mix(in oklab, var(--wait) 13%, var(--surface-2));
-    box-shadow: inset 3px 0 0 var(--wait);
-    & .gg-tid { color: var(--wait); }
-  }
-  .list:has(.scope) .gg-head { top: 38px; }
-
-  /* Rows inside a group sit one step in, so the block reads as one set. */
-  .row.in-group {
-    padding-left: 28px;
-    &::before { left: 12px; }
-  }
+  .sgroup .row { margin-left: 18px; width: calc(100% - 18px); }
 
   /* An empty state says what is true, then what to do about it. */
-  /* A quiet well, not a dashed outline: dashes read as "drop something here", and nothing here is droppable. */
   .empty-list {
-    padding: 32px var(--s4); margin: var(--s4); text-align: center; color: var(--faint);
-    background: color-mix(in oklab, var(--fg) 3%, transparent); border-radius: var(--r-panel);
-    display: grid; gap: 5px; justify-items: center;
-
-    & b { font: 650 var(--t-lg) var(--font-ui); letter-spacing: -0.01em; color: var(--muted); }
+    padding: 28px 12px; text-align: center; color: var(--muted); display: grid; gap: 5px; justify-items: center;
+    & b { font-weight: 650; color: var(--fg); }
     & span { max-width: 42ch; font-size: var(--t-sm); text-wrap: pretty; }
-  }
-
-  /* The live filter and the History search share this spot; one of them shows. */
-  .rail-search {
-    padding: var(--s2); border-bottom: 1px solid var(--line);
-    & input {
-      width: 100%; height: 34px; padding: 0 11px;
-      border: 1px solid var(--line-2); border-radius: var(--r-control);
-      background: var(--surface-2); color: var(--fg); box-shadow: var(--lift-1);
-      &:focus { outline: 0; border-color: var(--accent); box-shadow: var(--lift-1), 0 0 0 3px color-mix(in oklab, var(--accent) 22%, transparent); }
-    }
   }
 }

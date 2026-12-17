@@ -1,27 +1,19 @@
 'use strict';
 
-async function loadPreview(claudeSessionId) {
-  const key = paneKey;
-  const pane = $('#pane');
-  pane.innerHTML = '<div class="diff"><p class="empty-pane">Loading the preview…</p></div>';
-  let p;
-  try {
-    p = await api('GET', `/api/conversation/${encodeURIComponent(claudeSessionId)}/preview`);
-  } catch (err) {
-    if (paneKey === key) pane.innerHTML = `<div class="diff"><p class="empty-pane">${esc(errorText(err))}</p></div>`;
-    return;
+function openHistory(on) {
+  showHistory = on;
+  // History is past conversations, which the ticket view does not narrow; leaving it set would reapply it
+  // silently on the way back.
+  ticketFilter = null;
+  if (on) {
+    loadPast();
+    $('#main').classList.remove('show-detail');
   }
-  if (paneKey === key) pane.innerHTML = previewHtml(p);
+  render();
+  if (on) $('#h-search').focus();
 }
 
-function previewHtml(p) {
-  const text = t => `<p class="pv-text">${esc(t)}</p>`;
-  const block = (label, body) => (body ? `<section class="pv"><h4>${label}</h4>${body}</section>` : '');
-  const body = block('First prompt', p.firstPrompt && text(p.firstPrompt))
-    + block('Last prompts', p.lastPrompts.map(text).join(''))
-    + block('Claude\'s last reply', p.lastReply && text(p.lastReply));
-  return `<div class="diff preview">${body || '<p class="empty-pane">No prompt or reply was found in this conversation.</p>'}</div>`;
-}
+$('#open-history').addEventListener('click', () => openHistory(!showHistory));
 
 async function loadPast() {
   try {
@@ -52,12 +44,13 @@ function pastList() {
 // pastTitle is the name the conversation last had as a card here, which a title Claude Code saved earlier would hide.
 const pastTitle = c => c.name || c.title;
 
-// A past conversation reads like an ended session's row.
 function pastRowHtml(c) {
-  const text = [c.ticket || 'No ticket', pastTitle(c)].filter(Boolean).join(' · ');
-  return `<button type="button" class="row r-ended" data-id="${esc(c.id)}" aria-current="${c.id === selectedId}">
-    <span class="row-top"><span class="repo">${esc(short(c.repo) || 'unknown folder')}</span><span class="state ${KIND.ended.cls}">${KIND.ended.label}</span><span class="age">${since(c.updatedAt)}</span></span>
-    <span class="row-text">${esc(text)}</span>
+  const repo = short(c.repo) || 'unknown folder';
+  return `<button type="button" class="row" data-id="${esc(c.id)}" aria-current="${c.id === selectedId}">
+    ${icon('chat')}<span class="row-main">
+      <span class="row-head"><span class="row-title">${esc(pastTitle(c) || repo)}</span><span class="age">${since(c.updatedAt)}</span></span>
+      <span class="row-text">${esc([repo, c.ticket].filter(Boolean).join(' \u00b7 '))}</span>
+    </span>
   </button>`;
 }
 
@@ -67,8 +60,8 @@ function renderHistoryList() {
   const rows = pastList();
   const empty = !pastLoaded ? 'Loading…' : past.size ? 'Nothing matches.' : EMPTY.history;
   $('#h-rows').innerHTML = rows.length
-    ? dayGroups(rows).map(([day, list]) => `<section class="group ended-group" aria-label="${day}">
-        <div class="g-head"><span class="g-title">${day}</span><span class="g-count">${list.length} ${list.length === 1 ? 'conversation' : 'conversations'}</span></div>
+    ? dayGroups(rows).map(([day, list]) => `<section class="group" aria-label="${day}">
+        <div class="g-head"><span>${day}</span><span>${list.length}</span></div>
         ${list.map(pastRowHtml).join('')}
       </section>`).join('')
     : emptyHtml(empty);
@@ -95,24 +88,17 @@ function dayGroups(rows) {
 
 function renderPastDetail(c) {
   $('#detail').classList.remove('empty');
-  const branch = c.branch && c.branch !== 'HEAD' ? `<span class="mono">${esc(c.branch)}</span>` : '';
-  $('#d-head').innerHTML = `
-    <button type="button" class="btn small back" data-act="back">‹ All sessions</button>
-    <div class="d-title"><span class="tid${c.ticket ? ' ticket' : ''}">${esc(c.ticket || 'No ticket')}</span><h2>${esc(pastTitle(c) || short(c.repo))}</h2></div>
-    <div class="d-tools"><button type="button" class="btn small" data-act="resume-conversation">Resume</button></div>
-    <div class="d-meta">
-      <span class="state ${KIND.ended.cls}">${KIND.ended.label} · last active ${since(c.updatedAt)} ago</span>
-      <span>${esc(c.repo)}</span>${branch}<span class="mono">${esc(c.dir)}</span><span class="mono">${esc(c.id)}</span>
-    </div>`;
-  $('#tabs').innerHTML = tabsHtml(['preview'], 'preview');
-  labelPane('preview');
+  const facts = [short(c.repo), c.ticket, c.branch !== 'HEAD' && c.branch, c.dir].filter(Boolean).join(' \u00b7 ');
+  drawHead(`${BACK}<h2 title="${esc(facts)}">${esc(pastTitle(c) || short(c.repo))}</h2>${stateHtml(KIND.ended)}
+    <div class="d-tools"><button type="button" class="btn" data-act="resume-conversation">Resume</button></div>`, tabsHtml(['conversation'], 'conversation'));
+  labelPane('conversation');
   $('#reply').innerHTML = '';
   replyKey = '';
-  const key = `${c.id}:preview`;
+  const key = `${c.id}:conversation`;
   if (key !== paneKey) {
     unmountTerminal();
     paneKey = key;
-    loadPreview(c.id);
+    mountThread(c.id);
   }
 }
 
@@ -121,7 +107,7 @@ async function resumeConversation(c, button) {
   try {
     const info = await api('POST', `/api/conversation/${encodeURIComponent(c.id)}/resume`);
     past.delete(c.id);
-    filter = 'all';
+    showHistory = false;
     ticketFilter = null;
     apply({ session: info, live: false });
     select(info.id);

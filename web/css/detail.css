@@ -2,91 +2,89 @@
   .detail {
     view-transition-name: detail;
     min-width: 0; min-height: 0; overflow: hidden;
-    display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto;
-    background: var(--surface-1);
-    border: 1px solid var(--line); border-radius: var(--r-panel);
-    box-shadow: var(--lift-1);
+    display: grid; grid-template-columns: minmax(0, 1fr);
+    /* A long request scrolls rather than push its buttons out of a low window, or squeeze the rest away. */
+    grid-template-rows: auto auto minmax(72px, 1fr) minmax(0, auto);
+    background: var(--bg);
     container-type: inline-size;
 
     &.empty { grid-template-rows: minmax(0, 1fr); }
   }
 
-  /* Title and state on one line; every fact about the session in one mono strip beneath it. */
+  /* Title and state, the full-screen button and one menu for the rest. */
   .d-head {
-    display: grid; gap: var(--s2); padding: 13px 16px 11px;
+    display: flex; align-items: center; gap: 10px; min-width: 0; padding: 12px 14px 8px 24px;
     &:empty { display: none; }
+    & h2 { margin: 0; min-width: 0; font: 650 var(--t-xl)/1.3 var(--font-ui); letter-spacing: -0.015em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   }
-  .tabs:empty, .reply:empty { display: none; }
-
-  .back { display: none; justify-self: start; }
-
-  .d-title {
-    display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) 10px; min-width: 0;
-
-    & h2 { margin: 0; font: 700 var(--t-xl) var(--font-display); letter-spacing: -0.02em; text-wrap: balance; }
-    & .tid { font: 500 var(--t-sm) var(--font-mono); color: var(--faint); }
-    & .tid.ticket {
-      color: var(--accent); padding: 1px 8px; border-radius: var(--r-pill);
-      background: color-mix(in oklab, var(--accent) 12%, transparent);
-      box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 30%, transparent);
-    }
-  }
-
-  .d-tools { margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-  .act-sep { width: 1px; align-self: stretch; background: var(--line-2); margin-inline: 2px; }
-
-  .d-meta {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 5px 14px;
-    font: 500 var(--t-xs) var(--font-mono); font-variant-numeric: tabular-nums; color: var(--faint);
-  }
+  .tabs:empty { display: none; }
+  .back { display: none; margin-left: -10px; }
+  .d-tools { margin-left: auto; display: flex; gap: 4px; align-items: center; flex: none; }
 
   .rename {
-    flex: 1; min-width: 12em;
+    flex: 1; min-width: 8em;
     & input {
-      width: 100%; font: 700 var(--t-xl) var(--font-display); letter-spacing: -0.02em; color: inherit;
-      border: 1px solid var(--accent); border-radius: var(--r-control);
-      background: var(--surface-2); padding: 2px 8px;
-      &:focus { outline: 0; box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 22%, transparent); }
+      width: 100%; font: 650 var(--t-xl)/1.3 var(--font-ui); letter-spacing: -0.015em; color: inherit;
+      border: 1px solid var(--line-2); border-radius: var(--r-control); background: none; padding: 2px 8px; margin-left: -9px;
     }
   }
 
   /* ---------- Tabs ---------- */
 
-  .tabs {
-    display: flex; gap: 2px; padding: 0 10px;
-    border-bottom: 1px solid var(--line);
-    overflow-x: auto; overflow-y: hidden;
-  }
+  .tabs { display: flex; gap: 20px; padding: 0 24px; border-bottom: 1px solid var(--line); overflow-x: auto; overflow-y: hidden; }
   .tab {
-    position: relative; border: 0; background: none; color: var(--muted);
-    font: 600 var(--t-md) var(--font-ui); white-space: nowrap;
-    padding: 8px 10px 9px; border-radius: var(--r-control) var(--r-control) 0 0;
-    display: inline-flex; align-items: center; gap: 7px;
-
-    &:hover { color: var(--fg); background: color-mix(in oklab, var(--fg) 4%, transparent); }
-    &[aria-selected="true"] {
-      color: var(--fg);
-      &::after {
-        content: ""; position: absolute; inset-inline: 8px; bottom: -1px; height: 2px;
-        border-radius: 2px 2px 0 0; background: var(--accent);
-      }
-      & .n { color: var(--fg); }
-    }
-    & .n {
-      font: 600 11px var(--font-mono); font-variant-numeric: tabular-nums;
-      padding: 1px 6px; border-radius: var(--r-pill);
-      background: var(--surface-2); color: var(--faint);
-    }
+    border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted);
+    padding: 7px 0 8px; font: 600 var(--t-md) var(--font-ui); white-space: nowrap;
+    &:hover { color: var(--fg); }
+    &:focus-visible { outline-offset: -3px; }
+    &[aria-selected="true"] { color: var(--fg); border-color: var(--fg); }
   }
 
   .pane { min-height: 0; display: flex; flex-direction: column; }
 
   .empty-detail {
     display: grid; place-items: center; gap: 5px; align-content: center;
-    color: var(--faint); padding: 40px var(--s4); height: 100%; text-align: center;
+    color: var(--muted); padding: 40px var(--s4); height: 100%; text-align: center;
+    & b { font: 650 var(--t-lg) var(--font-ui); color: var(--fg); }
+    & span { max-width: 42ch; text-wrap: pretty; }
+  }
 
-    & b { font: 650 var(--t-lg) var(--font-ui); letter-spacing: -0.01em; color: var(--muted); }
-    & span { max-width: 42ch; font-size: var(--t-sm); text-wrap: pretty; }
+  /* ---------- Start screen ---------- */
+
+  .begin {
+    flex: 1; min-height: 0; overflow: auto; align-content: start;
+    display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(240px, 1fr); gap: 28px 44px;
+    width: 100%; max-width: 1080px; margin-inline: auto; padding: clamp(20px, 7vh, 72px) 28px 28px;
+
+    /* Without past conversations the form stands alone. */
+    &:has(> [hidden]) { grid-template-columns: minmax(0, 680px); justify-content: center; }
+    & h2 { margin: 0; font: 700 var(--t-xl) var(--font-ui); letter-spacing: -0.015em; }
+    & h3 { margin: 5px 0 12px; font: 650 var(--t-lg) var(--font-ui); letter-spacing: -0.01em; }
+    & form { display: grid; gap: 13px; align-content: start; }
+    & .hint { margin: 0; font-size: var(--t-sm); color: var(--muted); text-wrap: pretty; }
+    & ul { margin: 0 0 var(--s3); padding: 0; list-style: none; }
+    & li { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: 9px 0; border-top: 1px solid var(--line); }
+    & li > span { min-width: 0; }
+    & li b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    & li small { font-size: var(--t-sm); color: var(--muted); }
+  }
+  @container (max-width: 760px) {
+    .begin, .begin:has(> [hidden]) { grid-template-columns: minmax(0, 1fr); padding: 20px 16px; }
+  }
+  .repos {
+    display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0;
+
+    & label {
+      position: relative; display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; max-width: 100%;
+      border: 1px solid var(--line-2); border-radius: var(--r-control);
+      background: var(--surface-2); color: var(--muted); font: 600 var(--t-sm) var(--font-ui);
+      overflow-wrap: anywhere; cursor: pointer;
+      &:hover { background: var(--surface-3); color: var(--fg); }
+      &:has(:checked) { border-color: var(--fg); background: var(--surface-3); color: var(--fg); }
+      &:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+    }
+    & input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+    & .btn { font-size: var(--t-sm); }
   }
 
   /* ---------- Terminal ---------- */
@@ -106,12 +104,12 @@
 
   .diff {
     flex: 1; min-height: 0; overflow: auto;
-    padding: 14px 16px; display: grid; gap: var(--s3); align-content: start;
+    padding: 16px 24px; display: grid; gap: var(--s3); align-content: start;
     content-visibility: auto;
   }
   .diff-head {
     display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) 14px;
-    font: 500 var(--t-sm) var(--font-mono); color: var(--muted);
+    font-size: var(--t-sm); color: var(--muted);
   }
   .diff-acts { display: flex; flex-wrap: wrap; gap: var(--s2); margin-left: auto; }
 
@@ -122,16 +120,16 @@
 
   .file {
     display: flex; align-items: center; gap: 10px; padding: var(--s2) var(--s3);
-    font: 500 12.5px/1.45 var(--font-mono); font-variant-numeric: tabular-nums;
+    font: 500 var(--t-code)/1.45 var(--font-mono); font-variant-numeric: tabular-nums;
     font-variant-ligatures: none;   /* a path is literal too; after the shorthand, which resets it */
 
     & .path { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-    & .tag { font-family: var(--font-ui); font-size: var(--t-xs); color: var(--faint); }
+    & .tag { font-family: var(--font-ui); font-size: var(--t-sm); color: var(--muted); }
   }
   summary.file {
     cursor: pointer; list-style: none;
     &::-webkit-details-marker { display: none; }
-    &::before { content: "\203A"; color: var(--faint); font-size: 14px; line-height: 1; transition: rotate 160ms ease; }
+    &::before { content: "\203A"; color: var(--faint); font-size: var(--t-sm); line-height: 1; transition: rotate 160ms ease; }
     &:hover { background: var(--surface-2); }
   }
   .file-diff[open] > summary.file::before { rotate: 90deg; }
@@ -163,22 +161,22 @@
     /* No ligatures in a patch: JetBrains Mono draws != as a single ≠ and -> as an arrow, and a diff is read
        character by character. It must show what the file says. Declared after the shorthand, which resets it. */
     & pre {
-      margin: 0; padding: var(--s2) 0; min-width: max-content; font: 500 12px/1.65 var(--font-mono);
+      margin: 0; padding: var(--s2) 0; min-width: max-content; font: 500 var(--t-code)/1.6 var(--font-mono);
       font-variant-ligatures: none;
     }
     & .h { display: block; padding: 0 var(--s3); white-space: pre; }
     & .h.a { background: color-mix(in oklab, var(--done) 18%, transparent); }
     & .h.d { background: color-mix(in oklab, var(--fail) 18%, transparent); }
-    & .h.m { color: oklch(62% 0.02 290); }
+    & .h.m { color: oklch(68% 0.005 250); }
   }
   .file-diff .patch { border: 0; border-top: 1px solid var(--line); border-radius: 0; }
 
-  .empty-pane { color: var(--faint); padding: var(--s5) 0; margin: 0; }
+  .empty-pane { color: var(--muted); padding: var(--s5) 0; margin: 0; }
 
   /* ---------- Group tab ---------- */
 
   .g-view {
-    display: grid; gap: var(--s5); align-content: start; padding: var(--s4) 16px;
+    display: grid; gap: var(--s5); align-content: start; padding: 18px 24px; overflow: auto; min-height: 0;
     & h4 { margin: 0 0 var(--s2); font: 600 var(--t-sm) var(--font-ui); color: var(--muted); }
     & .empty-pane { padding: 0; font-size: var(--t-sm); }
   }
@@ -191,21 +189,16 @@
     display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s3); align-items: center;
     padding: 7px 9px; border: 0; border-radius: var(--r-control); background: transparent; color: inherit; text-align: left;
     &:hover { background: var(--surface-2); }
-    &[aria-current="true"] { background: var(--surface-2); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 45%, transparent); }
-    & b { font: 600 var(--t-sm) var(--font-mono); }
-    & small { display: block; font-size: var(--t-xs); color: var(--faint); overflow-wrap: anywhere; }
+    &[aria-current="true"] { background: var(--surface-2);  }
+    & b { font-weight: 600; }
+    & small { display: block; font-size: var(--t-sm); color: var(--muted); overflow-wrap: anywhere; }
   }
   .g-who { min-width: 0; }
   .g-log { display: grid; gap: var(--s3); }
   .g-msg { display: grid; gap: 2px; font-size: var(--t-sm); }
   .g-route {
-    display: flex; gap: var(--s2); font: 600 var(--t-xs) var(--font-mono); color: var(--accent); overflow-wrap: anywhere;
+    display: flex; gap: var(--s2); font: 600 var(--t-sm) var(--font-ui); color: var(--fg); overflow-wrap: anywhere;
     & time { margin-left: auto; color: var(--faint); font-weight: 500; }
   }
   .g-text { color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
-
-  /* History preview */
-  .preview { gap: var(--s4); }
-  .pv h4 { margin: 0 0 var(--s2); font: 600 var(--t-sm) var(--font-ui); color: var(--muted); }
-  .pv-text { margin: 0 0 var(--s2); white-space: pre-wrap; overflow-wrap: anywhere; }
 }

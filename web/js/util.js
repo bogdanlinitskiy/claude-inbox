@@ -6,6 +6,8 @@ const short = repo => pageConfig.stripPrefix && repo.startsWith(pageConfig.strip
 const narrow = matchMedia('(max-width: 880px)');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
+const icon = (name, cls = '') => `<svg class="ico${cls ? ` ${cls}` : ''}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+
 function readSetting(key, fallback) {
   try {
     const v = localStorage.getItem('inbox.' + key);
@@ -28,8 +30,9 @@ function fmt(ms) {
   const m = Math.floor(s / 60);
   if (m < 60) return `${m}m`;
   const h = Math.floor(m / 60);
-  if (h < 24) return `${h}h ${m % 60}m`;
-  return `${Math.floor(h / 24)}d ${h % 24}h`;
+  // One unit past an hour: the minutes of a session that has waited half a day say nothing.
+  if (h < 24) return `${h}h`;
+  return `${Math.floor(h / 24)}d`;
 }
 
 const since = s => `<span data-since="${parseTime(s)}">${fmt(Date.now() - parseTime(s))}</span>`;

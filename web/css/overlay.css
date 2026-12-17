@@ -2,9 +2,9 @@
   /* ---------- Toasts ---------- */
 
   .toasts {
-    position: fixed; z-index: 20; display: grid; gap: var(--s2);
+    position: fixed; z-index: 50; display: grid;   /* over the full-screen terminal: an alert still shows there */ gap: var(--s2);
     right: max(16px, env(safe-area-inset-right, 0px));
-    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    top: calc(60px + env(safe-area-inset-top, 0px));   /* under the header, clear of the message box and Send */
     width: min(350px, calc(100vw - 32px));
   }
 
@@ -13,11 +13,10 @@
     width: 100%; text-align: left; border: 0;
     display: grid; gap: 2px; padding: 11px 13px;
     border-radius: var(--r-panel);
-    background: var(--surface-3); color: var(--fg);
+    background: var(--surface-1); color: var(--fg);
     box-shadow: var(--pop-shadow), inset 0 0 0 1px var(--line-2);
     animation: rise 0.22s ease-out;
 
-    &::before { content: ""; position: absolute; inset-block: 0; left: 0; width: 3px; background: var(--accent); }
     & b { font: 650 var(--t-md) var(--font-ui); }
     /* pre-wrap: a run action's output keeps its lines. */
     & span {
@@ -25,7 +24,7 @@
       max-height: 12em; overflow: hidden;
     }
   }
-  @keyframes rise { from { translate: 0 8px; opacity: 0; } }
+  @keyframes rise { from { translate: 0 -8px; opacity: 0; } }
 
   /* ---------- New session dialog ---------- */
   /* A real <dialog>: the browser owns the backdrop, the focus trap, Esc, and the inertness of the page. */
@@ -54,8 +53,8 @@
   }
 
   .modal-body { display: grid; gap: var(--s3); padding: 17px 18px 18px; }
-  .modal h3 { margin: 0; font: 700 17px var(--font-display); letter-spacing: -0.015em; }
-  .modal .hint { margin: 0; font-size: var(--t-sm); color: var(--faint); }
+  .modal h3 { margin: 0; font: 700 var(--t-lg) var(--font-ui); letter-spacing: -0.015em; }
+  .modal .hint { margin: 0; font-size: var(--t-sm); color: var(--muted); }
 
   .field {
     display: grid; gap: 5px;
@@ -63,7 +62,7 @@
     & :is(input, select, textarea) {
       min-width: 0; padding: var(--s2) 10px;
       border: 1px solid var(--line-2); border-radius: var(--r-control);
-      background: var(--surface-2); color: var(--fg); box-shadow: var(--lift-1);
+      background: var(--surface-2); color: var(--fg);
     }
     & :is(input, select) { height: 34px; padding-block: 0; }
     & textarea { field-sizing: content; min-height: 56px; max-height: 40vh; resize: none; }
@@ -98,28 +97,9 @@
       }
     }
     & :is(input, select, textarea):focus {
-      outline: 0; border-color: var(--accent);
-      box-shadow: var(--lift-1), 0 0 0 3px color-mix(in oklab, var(--accent) 22%, transparent);
+      outline: 0; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent);
     }
-    & .hint { margin: 0; font-size: var(--t-xs); color: var(--faint); }
-
-    /* A tier picker shows the picked tier as its text colour and a bar on its leading edge; Default has none. */
-    & select.tiers {
-      color: var(--tier, var(--fg));
-      box-shadow: var(--lift-1), inset 3px 0 0 var(--tier, transparent);
-      &:has(option:checked[data-tier]) { font-weight: 600; }
-      &:focus {
-        box-shadow: var(--lift-1), inset 3px 0 0 var(--tier, transparent),
-          0 0 0 3px color-mix(in oklab, var(--accent) 22%, transparent);
-      }
-      & option { color: var(--tier, var(--fg)); font-weight: 600; }
-      & option:not([data-tier]) { color: var(--fg); font-weight: 400; }
-    }
-    & :is(select:has(option:checked[data-tier="1"]), option[data-tier="1"]) { --tier: var(--tier-1); }
-    & :is(select:has(option:checked[data-tier="2"]), option[data-tier="2"]) { --tier: var(--tier-2); }
-    & :is(select:has(option:checked[data-tier="3"]), option[data-tier="3"]) { --tier: var(--tier-3); }
-    & :is(select:has(option:checked[data-tier="4"]), option[data-tier="4"]) { --tier: var(--tier-4); }
-    & :is(select:has(option:checked[data-tier="5"]), option[data-tier="5"]) { --tier: var(--tier-5); }
+    & .hint { margin: 0; font-size: var(--t-xs); color: var(--muted); }
   }
 
   .form-error { margin: 0; color: var(--fail); font-size: var(--t-sm); font-weight: 500; }
@@ -135,7 +115,15 @@
      laptop screen. Start stays on screen while the form scrolls: the actions stick to the dialog's bottom edge. */
   #overlay { width: min(960px, calc(100% - 32px)); margin-top: 3vh; max-height: 94vh; }
   /* The first message is often a paragraph: room for several lines from the start. */
-  #ns-prompt { min-height: 7.5lh; }
+  #ns-prompt { min-height: 7.5lh; width: 100%; padding-right: 44px; }
+  /* The camera sits in the box's corner, as it does beside Send in the message box. */
+  .ns-message { position: relative; display: grid; }
+  .ns-message [data-start="shot"] { position: absolute; right: 5px; bottom: 5px; }
+  #ns-shot:empty { display: none; }
+  /* An attached screenshot takes its preview's height (54px, answer.css .shot) and the field's gap from the box, so
+     the dialog keeps its size. */
+  .field:has(#ns-shot .shot) #ns-prompt { min-height: calc(7.5lh - 59px); }
+  #ns-shot .shot { margin: 0; }
   #overlay .modal-actions {
     position: sticky; bottom: -18px; z-index: 1;
     margin: 0 -18px -18px; padding: 12px 18px;
@@ -174,13 +162,13 @@
       background: transparent; color: var(--muted); font: 600 var(--t-md) var(--font-ui);
     }
     & button:hover { color: var(--fg); }
-    & button[aria-selected="true"] { background: var(--surface-1); color: var(--fg); box-shadow: var(--lift-1), 0 1px 2px oklch(0% 0 0 / 12%); }
+    & button[aria-selected="true"] { background: var(--surface-1); color: var(--fg); box-shadow: 0 1px 2px oklch(0% 0 0 / 12%); }
   }
 
   .field .lbl {
     display: flex; justify-content: space-between; gap: var(--s2);
     font: 600 var(--t-sm) var(--font-ui); color: var(--muted);
-    & span { font: 500 var(--t-xs) var(--font-mono); color: var(--faint); }
+    & span { font: 500 var(--t-xs) var(--font-ui); color: var(--muted); }
   }
 
   /* The repository picker: a filter, the picks as chips, and the list scrolling inside the dialog, so thirty
@@ -199,18 +187,18 @@
   .chips .chip {
     display: inline-flex; align-items: center; gap: 2px; padding: 1px 2px 1px 9px;
     border: 1px solid var(--line-2); border-radius: var(--r-pill); background: var(--surface-1);
-    font: 500 var(--t-xs) var(--font-mono);
-    & button { border: 0; background: none; color: var(--faint); padding: 0 5px; font-size: var(--t-md); line-height: 1; }
+    font: 500 var(--t-xs) var(--font-ui);
+    & button { border: 0; background: none; color: var(--muted); padding: 0 5px; font-size: var(--t-md); line-height: 1; }
     & button:hover { color: var(--fg); }
   }
   .repo-scroll {
     max-height: 236px; overflow: auto; overscroll-behavior: contain; padding: var(--s1);
-    & .check { padding: 3px 6px; border-radius: 6px; font: var(--t-sm) var(--font-mono); color: var(--fg); }
+    & .check { padding: 3px 6px; border-radius: 6px; font: var(--t-sm) var(--font-ui); color: var(--fg); }
     & .check:hover { background: var(--surface-3); }
   }
   .pick-head {
     position: sticky; top: calc(-1 * var(--s1)); padding: 6px 6px 2px; background: var(--surface-2);
-    font: 600 var(--t-xs) var(--font-mono); letter-spacing: 0.04em; color: var(--faint);
+    font: 600 var(--t-xs) var(--font-ui); color: var(--muted);
   }
   .pick-none { padding: var(--s2) 6px; }
 
@@ -227,11 +215,11 @@
     border-radius: var(--r-pill); background: var(--surface-1); box-shadow: inset 0 0 0 1px var(--line-2);
     & button {
       width: 22px; height: 22px; padding: 0; border: 0; border-radius: var(--r-pill);
-      background: none; color: var(--faint); font: 600 13px/1 var(--font-mono);
+      background: none; color: var(--muted); font: 600 var(--t-sm)/1 var(--font-ui);
     }
     & button:hover:not(:disabled) { color: var(--fg); background: var(--surface-3); }
     & button:disabled { opacity: 0.3; }
-    & output { min-width: 14px; text-align: center; font: 600 var(--t-xs) var(--font-mono); font-variant-numeric: tabular-nums; color: var(--muted); }
+    & output { min-width: 14px; text-align: center; font: 600 var(--t-xs) var(--font-ui); font-variant-numeric: tabular-nums; color: var(--muted); }
   }
   .repo-row.several .stepper {
     background: color-mix(in oklab, var(--accent) 14%, var(--surface-1));
@@ -244,9 +232,50 @@
   .check:has(input:disabled) input { opacity: 0.6; }
 
   .box {
-    display: grid; gap: var(--s2); padding: 10px; border: 1px dashed var(--line-2); border-radius: var(--r-control);
+    display: grid; gap: var(--s2); padding: 10px; border: 1px solid var(--line-2); border-radius: var(--r-control);
     & .check { align-items: flex-start; }
     & .check input { margin-top: 2px; flex: none; }
-    & small { display: block; font-size: var(--t-xs); color: var(--faint); }
+    & small { display: block; font-size: var(--t-xs); color: var(--muted); }
+  }
+
+  /* ---------- Quick search ---------- */
+
+  .quick { width: min(620px, calc(100% - 32px)); margin-top: 12vh; max-height: 76vh; overflow: hidden; scrollbar-gutter: auto; }
+  .quick-field {
+    display: flex; align-items: center; gap: 11px; padding: 0 16px; color: var(--muted); border-bottom: 1px solid var(--line);
+    & input { flex: 1; min-width: 0; height: 54px; border: 0; background: none; color: var(--fg); font-size: var(--t-lg); outline: 0; }
+    & input::placeholder { color: var(--muted); opacity: 1; }
+  }
+  #quick-list {
+    margin: 0; padding: 6px; list-style: none; max-height: min(440px, 60vh); overflow: auto;
+    & li { display: flex; align-items: center; gap: 11px; padding: 8px 10px; border-radius: var(--r-control); cursor: pointer; scroll-margin: 6px; }
+    & li[aria-selected="true"] { background: var(--surface-3); }
+    & li .ico { color: var(--tone, var(--muted)); }
+    & li b { min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    & li span { margin-left: auto; flex: 0 1 auto; min-width: 60px; text-align: right; font-size: var(--t-sm); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    & .none { color: var(--muted); cursor: default; }
+  }
+
+  /* ---------- Suggestions while you type ---------- */
+  /* Placed by js/suggest.js on the message box it belongs to. */
+
+  .suggestions {
+    position: fixed; margin: 0; padding: 0; border: 0; overflow: hidden;
+    border-radius: var(--r-panel); background: var(--surface-1); color: var(--fg);
+    box-shadow: var(--pop-shadow), inset 0 0 0 1px var(--line-2);
+    &:popover-open { display: flex; flex-direction: column; }
+
+    & ul { flex: 0 1 auto; min-height: 0; max-height: 324px; margin: 0; padding: 5px; list-style: none; overflow: auto; overscroll-behavior: contain; }
+    & li {
+      display: flex; align-items: baseline; gap: 10px; padding: 6px 10px; cursor: pointer; scroll-margin: 5px;
+      border-radius: var(--r-control); font-size: var(--t-sm); color: var(--muted); white-space: nowrap;
+    }
+    & li:hover { background: var(--surface-2); }
+    & li[aria-selected="true"] { background: var(--surface-3); }
+    & b { flex: 0 1 auto; min-width: 0; max-width: 60%; overflow: hidden; text-overflow: ellipsis; font-weight: 600; font-size: var(--t-md); color: var(--fg); }
+    & i { flex: none; max-width: 30%; overflow: hidden; text-overflow: ellipsis; font-style: normal; }
+    & span { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    & small { flex: none; margin-left: auto; font-size: var(--t-xs); }
+    & p { flex: none; margin: 0; padding: 7px 15px; border-top: 1px solid var(--line); font-size: var(--t-xs); color: var(--muted); }
   }
 }

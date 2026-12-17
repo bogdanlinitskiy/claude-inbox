@@ -23,6 +23,7 @@ var (
 	ErrWrongState    = errors.New("the session is not waiting for this kind of answer")
 	ErrNotAnswerable = errors.New("this question has to be answered in the terminal")
 	ErrNoSuchOption  = errors.New("no such option")
+	ErrMenuChanged   = errors.New("the menu on the screen is not the one this answer was chosen from")
 	ErrEmptyText     = errors.New("the text is empty")
 	ErrMultiline     = errors.New("the text has line breaks, which would submit it early; use the terminal")
 )
@@ -84,6 +85,22 @@ func Allow(s state.Session) ([]Step, error) {
 	return []Step{keys(keyAllow)}, nil
 }
 
+// Choice picks entry i (0-based) of the permission menu, if the screen still shows the choices the user saw.
+// denied tells that it was a No, which fires no hook; the caller records state.EventDenied.
+func Choice(s state.Session, screen string, i int) (steps []Step, denied bool, err error) {
+	if s.Kind != state.KindPermission {
+		return nil, false, fmt.Errorf("%w: %s", ErrWrongState, s.Kind)
+	}
+	if i < 0 || i >= len(s.Choices) {
+		return nil, false, fmt.Errorf("%w: %d of %d", ErrNoSuchOption, i, len(s.Choices))
+	}
+	menu, ok := ParseMenu(screen)
+	if !ok || !sameChoices(s.Choices, menu.Choices()) {
+		return nil, false, ErrMenuChanged
+	}
+	return []Step{keys(strconv.Itoa(i + 1))}, noLabel.MatchString(s.Choices[i].Label), nil
+}
+
 // Deny picks the "No" entry of the permission menu on screen. Its number depends on the menu, so it is read from
 // the screen. Deny fires no hook; the caller records state.EventDenied.
 func Deny(s state.Session, screen string) ([]Step, error) {
@@ -117,9 +134,18 @@ func Message(s state.Session, prompt string) ([]Step, error) {
 	if isMultiline(prompt) {
 		steps = append(steps, paste(prompt))
 	} else {
-		steps = append(steps, text(prompt))
+		steps = append(steps, text(closeMention(prompt)))
 	}
 	return append(steps, keys(keyEnter)), nil
+}
+
+// closeMention ends a prompt whose last word is a file mention with a space: while the mention is open, Claude Code
+// shows its own list of files, and Enter would pick from it instead of sending.
+func closeMention(prompt string) string {
+	if openMention.MatchString(prompt) {
+		return prompt + " "
+	}
+	return prompt
 }
 
 // Interrupt stops the running turn. It fires no hook; the caller records state.EventInterrupt.

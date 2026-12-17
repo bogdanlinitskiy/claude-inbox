@@ -11,6 +11,7 @@ import (
 	"net/http"
 
 	"github.com/bogdanlinitskiy/claude-inbox/internal/action"
+	"github.com/bogdanlinitskiy/claude-inbox/internal/complete"
 	"github.com/bogdanlinitskiy/claude-inbox/internal/gitdiff"
 	"github.com/bogdanlinitskiy/claude-inbox/internal/session"
 	"github.com/bogdanlinitskiy/claude-inbox/internal/store"
@@ -42,12 +43,16 @@ type Sessions interface {
 	Answer(ctx context.Context, id string, a session.AnswerRequest) (session.Info, error)
 	Message(ctx context.Context, id, prompt string) (session.Info, error)
 	Interrupt(ctx context.Context, id string) (session.Info, error)
+	Review(id string, seq int) (session.Info, error)
 	Conversations() ([]session.Conversation, error)
 	ResumeConversation(ctx context.Context, id string, req session.ResumeRequest) (session.Info, error)
 	Preview(claudeSessionID string) (transcript.Preview, error)
+	Thread(claudeSessionID, have string) (transcript.Thread, bool, error)
 	Rename(id, title string) (session.Info, error)
 	Pin(id string, pinned bool) (session.Info, error)
 	Repos() ([]session.Repo, error)
+	Commands(p session.Place) ([]complete.Command, error)
+	Files(ctx context.Context, p session.Place, query string) ([]string, error)
 	Subscribe() (<-chan session.Change, func())
 	Attach(id string) ([]string, error)
 }
@@ -59,7 +64,7 @@ type Config struct {
 	Diff     func(ctx context.Context, dir string) (gitdiff.Diff, error)
 	// OpenIDE opens a folder in the IDE; nil when no IDE is set, which hides the page's button.
 	OpenIDE func(ctx context.Context, dir string) error
-	// Commit, Push and OpenPR are the Diff tab's buttons; OpenPR is nil without gh, which hides its button.
+	// Commit, Push and OpenPR are the Changes tab's buttons; OpenPR is nil without gh, which hides its button.
 	Commit func(ctx context.Context, dir, message string, paths []string) (string, error)
 	Push   func(ctx context.Context, dir string) (string, error)
 	OpenPR func(ctx context.Context, dir string) (string, error)
@@ -107,6 +112,7 @@ func New(cfg Config) *Server {
 	api.HandleFunc("POST /api/session/{id}/message", s.message)
 	api.HandleFunc("POST /api/session/{id}/send", s.send)
 	api.HandleFunc("POST /api/session/{id}/interrupt", s.interrupt)
+	api.HandleFunc("POST /api/session/{id}/review", s.review)
 	api.HandleFunc("POST /api/session/{id}/action", s.runAction)
 	api.HandleFunc("GET /api/session/{id}/diff", s.diff)
 	api.HandleFunc("POST /api/session/{id}/commit", s.commit)
@@ -120,7 +126,10 @@ func New(cfg Config) *Server {
 	api.HandleFunc("GET /api/conversations", s.conversations)
 	api.HandleFunc("POST /api/conversation/{id}/resume", s.resumeConversation)
 	api.HandleFunc("GET /api/conversation/{id}/preview", s.preview)
+	api.HandleFunc("GET /api/conversation/{id}/messages", s.thread)
 	api.HandleFunc("GET /api/repos", s.repos)
+	api.HandleFunc("GET /api/commands", s.commands)
+	api.HandleFunc("GET /api/files", s.files)
 	api.HandleFunc("GET /api/config", s.pageConfig)
 	api.HandleFunc("GET /api/stream", s.stream)
 

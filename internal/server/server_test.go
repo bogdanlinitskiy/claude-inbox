@@ -20,6 +20,7 @@ import (
 
 	"github.com/bogdanlinitskiy/claude-inbox/internal/action"
 	"github.com/bogdanlinitskiy/claude-inbox/internal/answer"
+	"github.com/bogdanlinitskiy/claude-inbox/internal/complete"
 	"github.com/bogdanlinitskiy/claude-inbox/internal/gitdiff"
 	"github.com/bogdanlinitskiy/claude-inbox/internal/session"
 	"github.com/bogdanlinitskiy/claude-inbox/internal/state"
@@ -57,6 +58,7 @@ type fakeSessions struct {
 	resumed       []string
 	resumedWith   []session.ResumeRequest
 	preview       transcript.Preview
+	thread        transcript.Thread
 	changes       chan session.Change
 	subscribed    chan struct{}
 }
@@ -135,6 +137,14 @@ func (f *fakeSessions) Interrupt(_ context.Context, id string) (session.Info, er
 	return f.Get(id)
 }
 
+func (f *fakeSessions) Review(id string, seq int) (session.Info, error) {
+	info, err := f.Get(id)
+	if err == nil && seq != info.State.Seq {
+		return session.Info{}, session.ErrStale
+	}
+	return info, err
+}
+
 func (f *fakeSessions) Conversations() ([]session.Conversation, error) {
 	return f.conversations, nil
 }
@@ -152,6 +162,35 @@ func (f *fakeSessions) Preview(claudeSessionID string) (transcript.Preview, erro
 		}
 	}
 	return transcript.Preview{}, session.ErrNotFound
+}
+
+func (f *fakeSessions) Commands(p session.Place) ([]complete.Command, error) {
+	if err := f.place(p); err != nil {
+		return nil, err
+	}
+	return []complete.Command{{Name: "compact", Source: complete.SourceBuiltIn}}, nil
+}
+
+func (f *fakeSessions) Files(_ context.Context, p session.Place, query string) ([]string, error) {
+	if err := f.place(p); err != nil {
+		return nil, err
+	}
+	return []string{"docs/" + query + ".md"}, nil
+}
+
+func (f *fakeSessions) place(p session.Place) error {
+	if p.Session == "" {
+		return session.ErrInvalidRepo
+	}
+	_, err := f.Get(p.Session)
+	return err
+}
+
+func (f *fakeSessions) Thread(claudeSessionID, have string) (transcript.Thread, bool, error) {
+	if _, err := f.Preview(claudeSessionID); err != nil {
+		return transcript.Thread{}, false, err
+	}
+	return f.thread, have != f.thread.Version, nil
 }
 
 func (f *fakeSessions) Rename(id, title string) (session.Info, error) {
@@ -196,7 +235,7 @@ type fixture struct {
 	diffDir  string
 	diffErr  error
 	ideDir   string
-	// What the Diff tab's git buttons were called with, and what they fail with.
+	// What the Changes tab's git buttons were called with, and what they fail with.
 	gitDir        string
 	commitMessage string
 	commitPaths   []string
@@ -575,6 +614,14 @@ func TestConversations(t *testing.T) {
 	assert.Equal(t, f.sessions.preview, preview)
 	assert.Equal(t, http.StatusNotFound, f.do(request(http.MethodGet, "/api/conversation/unknown/preview", "")).Code)
 
+	f.sessions.thread = transcript.Thread{Version: "10-20", Entries: []transcript.Entry{{Kind: transcript.KindUser, Text: "go on"}}}
+	messages := "/api/conversation/" + conversation.ID + "/messages"
+	w = f.do(request(http.MethodGet, messages, ""))
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.JSONEq(t, `{"version":"10-20","cut":false,"entries":[{"kind":"user","text":"go on"}]}`, w.Body.String())
+	assert.Equal(t, http.StatusNoContent, f.do(request(http.MethodGet, messages+"?have=10-20", "")).Code)
+	assert.Equal(t, http.StatusNotFound, f.do(request(http.MethodGet, "/api/conversation/unknown/messages", "")).Code)
+
 	w = f.do(request(http.MethodPost, "/api/conversation/"+conversation.ID+"/resume", ""))
 
 	assert.Equal(t, http.StatusCreated, w.Code)
@@ -627,6 +674,15 @@ func TestPin(t *testing.T) {
 	var info session.Info
 	require.NoError(t, json.Unmarshal(unpin.Body.Bytes(), &info))
 	assert.Equal(t, sessionID, info.ID)
+}
+
+func TestReview(t *testing.T) {
+	f := newFixture()
+	path := "/api/session/" + sessionID + "/review"
+
+	assert.Equal(t, http.StatusOK, f.do(request(http.MethodPost, path, `{"seq":4}`)).Code)
+	assert.Equal(t, http.StatusConflict, f.do(request(http.MethodPost, path, `{"seq":3}`)).Code)
+	assert.Equal(t, http.StatusNotFound, f.do(request(http.MethodPost, "/api/session/zzzz9999/review", `{"seq":4}`)).Code)
 }
 
 func TestPinUnknownSession(t *testing.T) {

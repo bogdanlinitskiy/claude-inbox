@@ -1403,6 +1403,14 @@ func TestPreview(t *testing.T) {
 	assert.Equal(t, transcriptPrompt, p.FirstPrompt)
 	_, err = f.m.Preview("11111111-1111-4111-8111-111111111111")
 	require.ErrorIs(t, err, ErrNotFound)
+
+	thread, changed, err := f.m.Thread(discoveredID, "")
+	require.NoError(t, err)
+	assert.True(t, changed)
+	require.NotEmpty(t, thread.Entries)
+	assert.Equal(t, transcriptPrompt, thread.Entries[0].Text)
+	_, _, err = f.m.Thread("11111111-1111-4111-8111-111111111111", "")
+	require.ErrorIs(t, err, ErrNotFound)
 }
 
 // The case from 2026-11-06: Allow ran a command that took 40 s, so no hook came for 40 s. The menu left the screen,

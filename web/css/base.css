@@ -1,13 +1,13 @@
-/* Layout: one-screen app. Top bar = counts that double as filters. Left = the session rail, one surface with
-   sticky group headers. Right = the selected session: its live terminal and diff, with the answer controls
-   pinned underneath.
+/* Layout: one-screen app on one flat surface, split by thin lines. Left = the sidebar: search, New session, the
+   sessions by state, Settings and History. Right = the selected session: its conversation, terminal and changes,
+   with the request and the message box pinned underneath.
 
    Every value comes from tokens.css; the block below only names what this page needs on top of it.
 
    The cascade is ordered by @layer, so a component rule can never be outranked by an earlier base rule by
    accident, and responsive.css, unlayered, always wins without !important. */
 
-@layer base, layout, chrome, rail, detail, answer, actions, overlay;
+@layer base, layout, chrome, rail, detail, conversation, answer, actions, overlay;
 
 @layer base {
   :root {
@@ -21,7 +21,7 @@
     margin: 0;
     background: var(--bg);
     color: var(--fg);
-    font: var(--t-md)/1.45 var(--font-ui);
+    font: var(--t-md)/1.5 var(--font-ui);
     -webkit-font-smoothing: antialiased;
   }
 
@@ -30,8 +30,6 @@
   /* Framed: held for one beat while the host answers home:theme?, so the first paint is its theme and not
      a flash of the wrong one. js/theme.js drops the class on the answer, or after its timeout. */
   html.theme-wait body { visibility: hidden; }
-  /* The framing page's tab already names the app, and it owns the theme. */
-  html.framed .brand, html.framed .theme-btn { display: none; }
 
   button, input, select, textarea { font: inherit; color: inherit; }
   button { cursor: pointer; }
@@ -43,24 +41,21 @@
   * { scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
   [hidden] { display: none !important; }
 
-  .mono, .tid { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  .mono { font-family: var(--font-mono); }
+
+  .ico {
+    flex: none; display: block; width: 18px; height: 18px;
+    fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;
+  }
 
   code { font: 0.92em var(--font-mono); }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
   kbd {
-    display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px;
-    border-radius: 5px; background: var(--surface-3); color: var(--muted);
-    font: 600 11px/1 var(--font-mono);
-    box-shadow: inset 0 0 0 1px var(--line-2);
+    display: inline-grid; place-items: center; min-width: 19px; height: 19px; padding: 0 5px;
+    border: 1px solid var(--line-2); border-radius: 4px; color: var(--muted);
+    font: 500 var(--t-xs)/1 var(--font-ui); white-space: nowrap;
   }
 
-  mark { background: color-mix(in oklab, var(--accent) 24%, transparent); color: var(--fg); border-radius: 3px; padding: 0 1px; }
-
-  /* The app's one caret, pointing down. It is the same character the diff rows turn to open a file, so a
-     fold and a disclosure look related, and U+203A is inside the embedded subsets where ▾ and ▸ are not. */
-  .caret::before {
-    content: "\203A"; display: inline-block; rotate: 90deg;
-    font: 600 13px/1 var(--font-mono); color: var(--faint);
-  }
+  mark { background: color-mix(in oklab, var(--wait) 30%, transparent); color: var(--fg); border-radius: 3px; }
 }

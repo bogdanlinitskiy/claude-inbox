@@ -155,6 +155,24 @@ func (s *Server) interrupt(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, info)
 }
 
+type reviewRequest struct {
+	Seq int `json:"seq"`
+}
+
+// review marks a finished turn as done, which takes the session out of "Needs you".
+func (s *Server) review(w http.ResponseWriter, r *http.Request) {
+	var req reviewRequest
+	if !decode(w, r, &req) {
+		return
+	}
+	info, err := s.cfg.Sessions.Review(r.PathValue("id"), req.Seq)
+	if err != nil {
+		s.sessionError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, info)
+}
+
 func (s *Server) conversations(w http.ResponseWriter, r *http.Request) {
 	list, err := s.cfg.Sessions.Conversations()
 	if err != nil {
@@ -186,6 +204,20 @@ func (s *Server) preview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, p)
+}
+
+// thread answers what was said and done in a conversation; 204 when the caller's ?have= version is the current one.
+func (s *Server) thread(w http.ResponseWriter, r *http.Request) {
+	t, changed, err := s.cfg.Sessions.Thread(r.PathValue("id"), r.URL.Query().Get("have"))
+	if err != nil {
+		s.sessionError(w, r, err)
+		return
+	}
+	if !changed {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	writeJSON(w, http.StatusOK, t)
 }
 
 func (s *Server) diff(w http.ResponseWriter, r *http.Request) {
@@ -261,6 +293,8 @@ func (s *Server) sessionError(w http.ResponseWriter, r *http.Request, err error)
 		writeValidation(w, "Validation error.", map[string]string{"effort": "Pick an effort level from the list."})
 	case errors.Is(err, session.ErrNoWorktree):
 		writeValidation(w, "Validation error.", map[string]string{"dir": "A workspace has no worktrees. Pick a repository."})
+	case errors.Is(err, answer.ErrMenuChanged):
+		writeError(w, http.StatusConflict, codeConflict, "The choices on the screen have changed. Pick again once they show here.")
 	case errors.Is(err, session.ErrStale):
 		writeError(w, http.StatusConflict, codeConflict, "The session moved on before the answer arrived. Check what it asks now.")
 	case errors.Is(err, answer.ErrWrongState), errors.Is(err, answer.ErrNoMenuOnScreen):

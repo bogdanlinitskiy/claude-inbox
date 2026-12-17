@@ -1,4 +1,4 @@
-// Package gitdiff builds what the Diff tab shows: everything a session changed in its repository since the branch
+// Package gitdiff builds what the Changes tab shows: everything a session changed in its repository since the branch
 // left the default branch, committed or not, including files it created but never added. It also runs the tab's
 // Commit, Push and Open PR (publish.go).
 package gitdiff
@@ -250,4 +250,14 @@ func git(ctx context.Context, dir string, args ...string) (string, error) {
 		return "", fmt.Errorf("git %s: %w: %s", args[0], err, strings.TrimSpace(stderr.String()))
 	}
 	return stdout.String(), nil
+}
+
+// Files lists the files of the repository under dir, relative to it: the tracked ones and the new ones git does not
+// ignore.
+func Files(ctx context.Context, dir string) ([]string, error) {
+	out, err := git(ctx, dir, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+	if err != nil {
+		return nil, err
+	}
+	return strings.FieldsFunc(out, func(r rune) bool { return r == 0 }), nil
 }

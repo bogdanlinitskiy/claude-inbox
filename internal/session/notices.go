@@ -152,7 +152,7 @@ func (m *Manager) deliverNotices(ctx context.Context) {
 		c := m.coordinatorOf(group)
 		switch {
 		case c == nil:
-		case c.pending != nil || c.state.NeedsYou():
+		case c.pending != nil || c.state.Blocked():
 			for _, text := range byGroup[group] {
 				m.notices = append(m.notices, notice{group: group, text: text})
 			}

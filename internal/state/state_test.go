@@ -401,3 +401,104 @@ func TestStalled(t *testing.T) {
 	assert.False(t, moved.Stalled, "any hook clears it")
 	assert.False(t, moved.NeedsYou())
 }
+
+func TestNeedsYouAfterATurn(t *testing.T) {
+	asks := "Two things:\n1. Keep the old route?\n2. Which port?"
+	cases := []struct {
+		name string
+		s    Session
+		want bool
+	}{
+		{name: "finished", s: Session{Kind: KindDone, LastMessage: "All tests pass."}, want: false},
+		{name: "finished with questions", s: Session{Kind: KindDone, LastMessage: asks}, want: true},
+		{name: "stopped on an error", s: Session{Kind: KindDone, Failed: true, LastMessage: "Please run /login"}, want: true},
+		{name: "questions of an earlier turn", s: Session{Kind: KindWorking, LastMessage: asks}, want: false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.want, tc.s.NeedsYou())
+			assert.False(t, tc.s.Blocked(), "a message can still be sent")
+		})
+	}
+}
+
+func TestReviewed(t *testing.T) {
+	failed := Session{Kind: KindDone, Seq: 4, Failed: true}
+
+	reviewed := Apply(failed, appPayload(t, start, EventReviewed, SeqPayload{Seq: failed.Seq}))
+	assert.False(t, reviewed.NeedsYou())
+	assert.True(t, reviewed.Failed, "it still shows as an error")
+	assert.Equal(t, failed.Seq+1, reviewed.Seq)
+
+	assert.Equal(t, failed, Apply(failed, appPayload(t, start, EventReviewed, SeqPayload{Seq: 3})), "for an older turn")
+
+	working := Apply(reviewed, hookRecord(t, start, map[string]any{"hook_event_name": "UserPromptSubmit"}))
+	again := Apply(working, hookRecord(t, start, map[string]any{"hook_event_name": "StopFailure"}))
+	assert.True(t, again.NeedsYou(), "the next error is a new one")
+}
+
+func TestPermissionChoices(t *testing.T) {
+	asked := Session{Kind: KindPermission, Seq: 2, Permission: &Permission{Tool: "Bash"}}
+	payload := ChoicesPayload{Seq: 2, Choices: []Option{{Label: "Yes"}, {Label: "No"}}, Warning: &Warning{Text: "Careful"}}
+
+	s := Apply(asked, appPayload(t, start, EventPermissionChoices, payload))
+	assert.Equal(t, payload.Choices, s.View().Choices)
+	assert.Equal(t, payload.Warning, s.View().Warning)
+	assert.Equal(t, asked.Seq, s.Seq, "an answer chosen meanwhile is not stale")
+
+	next := Apply(s, hookRecord(t, start, map[string]any{"hook_event_name": "PostToolUse"}))
+	assert.Empty(t, next.Choices)
+	assert.Nil(t, next.Warning)
+
+	payload.Seq = 1
+	assert.Equal(t, asked, Apply(asked, appPayload(t, start, EventPermissionChoices, payload)), "for an older permission")
+}
+
+func TestTrustPromptWarning(t *testing.T) {
+	old := Apply(New(start), appRecord(start, EventTrustPrompt))
+	assert.Equal(t, KindTrust, old.Kind)
+	assert.Nil(t, old.Warning, "events from before the warning was read have none")
+
+	w := &Warning{Text: "This folder pre-approves 1 tool permission", Items: []string{"Bash(ls)"}}
+	assert.Equal(t, w, Apply(New(start), appPayload(t, start, EventTrustPrompt, TrustPayload{Warning: w})).View().Warning)
+}
+
+func TestQueuedPromptKeepsTheRunningCommand(t *testing.T) {
+	ping := map[string]any{"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": map[string]any{"command": "ping -c 590\n localhost", "description": "Ping localhost"}}
+	running := Apply(Session{Kind: KindWorking, Seq: 1}, hookRecord(t, start, ping))
+	assert.Equal(t, "ping -c 590 localhost", running.View().Command)
+	assert.Equal(t, "Bash: Ping localhost", running.Activity)
+
+	queued := Apply(running, hookRecord(t, start, map[string]any{"hook_event_name": "UserPromptSubmit"}))
+	assert.Equal(t, running, queued)
+
+	ended := Apply(queued, hookRecord(t, start, map[string]any{"hook_event_name": "PostToolUse"}))
+	assert.Empty(t, ended.Command)
+}
+
+// The sidebar says what a working session does in Claude's words, and between two steps what it did last.
+func TestRunningDescriptionAndLastCall(t *testing.T) {
+	ping := Call{Tool: "Bash", Detail: "ping localhost", Description: "Ping localhost"}
+	call := func(event string, c Call) map[string]any {
+		input := map[string]any{"command": c.Detail, "description": c.Description}
+		if c.Tool != ping.Tool {
+			input = map[string]any{"file_path": c.Detail}
+		}
+		return map[string]any{"hook_event_name": event, "tool_name": c.Tool, "tool_input": input}
+	}
+
+	running := Apply(Session{Kind: KindWorking, Seq: 1}, hookRecord(t, start, call("PreToolUse", ping)))
+	assert.Equal(t, ping.Description, running.View().Description)
+	assert.Nil(t, running.View().Last)
+
+	between := Apply(running, hookRecord(t, start.Add(time.Second), call("PostToolUse", ping)))
+	assert.Empty(t, between.View().Description)
+	assert.Equal(t, &ping, between.View().Last)
+
+	write := Call{Tool: "Write", Detail: "/repo/progress.md"}
+	wrote := Apply(between, hookRecord(t, start.Add(2*time.Second), call("PostToolUse", write)))
+	assert.Equal(t, &write, wrote.View().Last)
+
+	done := Apply(wrote, hookRecord(t, start.Add(3*time.Second), map[string]any{"hook_event_name": "Stop"}))
+	assert.Nil(t, done.View().Last, "a finished turn says its last message instead")
+}

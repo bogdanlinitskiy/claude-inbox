@@ -14,12 +14,18 @@ type View struct {
 	Seq            int         `json:"seq"`
 	PermissionMode string      `json:"permissionMode,omitempty"`
 	Activity       string      `json:"activity,omitempty"`
+	Command        string      `json:"command,omitempty"`
+	Description    string      `json:"description,omitempty"`
+	Last           *Call       `json:"last,omitempty"`
 	Questions      []Question  `json:"questions,omitempty"`
 	Permission     *Permission `json:"permission,omitempty"`
+	Choices        []Option    `json:"choices,omitempty"`
+	Warning        *Warning    `json:"warning,omitempty"`
 	LastMessage    string      `json:"lastMessage,omitempty"`
 	// Points are the numbered questions of a finished turn's last message, to answer one by one.
 	Points     []Point `json:"points,omitempty"`
 	Failed     bool    `json:"failed,omitempty"`
+	Reviewed   bool    `json:"reviewed,omitempty"`
 	FromScreen bool    `json:"fromScreen,omitempty"`
 	Stalled    bool    `json:"stalled,omitempty"`
 }
@@ -33,11 +39,17 @@ func (s Session) View() View {
 		Seq:            s.Seq,
 		PermissionMode: s.PermissionMode,
 		Activity:       s.Activity,
+		Command:        s.Command,
+		Description:    s.Description,
+		Last:           s.Last,
 		Questions:      s.Questions,
 		Permission:     s.Permission,
+		Choices:        s.Choices,
+		Warning:        s.Warning,
 		LastMessage:    s.LastMessage,
 		Points:         s.points(),
 		Failed:         s.Failed,
+		Reviewed:       s.Reviewed,
 		FromScreen:     s.FromScreen,
 		Stalled:        s.Stalled,
 	}

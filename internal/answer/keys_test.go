@@ -248,3 +248,40 @@ func TestWrongState(t *testing.T) {
 		require.ErrorIs(t, err, ErrWrongState, name)
 	}
 }
+
+func TestChoice(t *testing.T) {
+	manual := screen(t, "permission-bash-manual.txt")
+	menu, ok := ParseMenu(manual)
+	require.True(t, ok)
+	s := state.Session{Kind: state.KindPermission, Choices: menu.Choices()}
+
+	steps, denied, err := Choice(s, manual, 1)
+	require.NoError(t, err)
+	assert.False(t, denied)
+	assert.Equal(t, []Step{keys("2")}, steps)
+
+	steps, denied, err = Choice(s, manual, 3)
+	require.NoError(t, err)
+	assert.True(t, denied, "a No fires no hook")
+	assert.Equal(t, []Step{keys("4")}, steps)
+
+	_, _, err = Choice(s, manual, 4)
+	require.ErrorIs(t, err, ErrNoSuchOption)
+	_, _, err = Choice(s, screen(t, "permission-bash-lowercase-footer.txt"), 1)
+	require.ErrorIs(t, err, ErrMenuChanged, "entry 2 is a No here")
+	_, _, err = Choice(state.Session{Kind: state.KindDone}, manual, 0)
+	require.ErrorIs(t, err, ErrWrongState)
+}
+
+func TestMessageClosesAFileMentionAtItsEnd(t *testing.T) {
+	for prompt, typed := range map[string]string{
+		"look at @main.go":      "look at @main.go ",
+		`look at @"my file.go"`: `look at @"my file.go" `,
+		"@main.go is wrong":     "@main.go is wrong",
+		"mail me@example.com":   "mail me@example.com",
+	} {
+		steps, err := Message(state.Session{Kind: state.KindWorking}, prompt)
+		require.NoError(t, err)
+		assert.Equal(t, []Step{text(typed), keys(keyEnter)}, steps)
+	}
+}

@@ -39,9 +39,11 @@ state with one pure function, tested against a recorded run (`testdata/spike-hoo
 App events (`source: "app"`): `interrupt` (Esc sent), `denied` (No picked on a permission menu), `trust_prompt`
 (the trust screen is showing), `pane_gone` (tmux session vanished), `process_gone` (the `claude` process of a
 discovered session is gone), `closed`, `screen_prompt` (a menu no hook reported is on the screen; the payload is
-that menu as a question), `screen_prompt_gone` (that menu left the screen unanswered) and `answered` (an answer
-from the app took a menu off the screen before any hook said so) and `stalled` (a working session of a group has
-fired nothing for 5 minutes). The last four carry a `seq`, so an event that
+that menu as a question), `screen_prompt_gone` (that menu left the screen unanswered), `answered` (an answer
+from the app took a menu off the screen before any hook said so), `stalled` (a working session of a group has
+fired nothing for 5 minutes), `permission_choices` (the entries of the permission menu on the screen, and the
+warning above its question) and `reviewed` (the user marked a finished turn as done). `trust_prompt` carries the
+warning on the trust screen, if it has one. The last five carry a `seq`, so an event that
 arrives after the session has moved on changes nothing. Interrupt and Deny fire no hook, the trust screen comes
 before any hook, and Claude Code asks some things without a hook at all, so the app records them itself. Keeping
 them in the same file keeps one ordered history per session, so a restart replays exactly what happened.
@@ -90,8 +92,9 @@ hook path they were started with.
 | `internal/tmux` | Thin wrapper over the `tmux` CLI. Targets are exact: `=name`, or a pane id `%<n>`. |
 | `internal/answer` | Turns an answer into a key sequence; reads menus and their numbers from a captured screen. Everything that depends on how Claude Code words and draws that screen is in `wording.go`, so a release that changes the output has one file to re-read. |
 | `internal/proc` | Finds the `claude` process of a discovered session and tells whether it still runs: `/proc` on Linux, `ps` on macOS. |
-| `internal/transcript` | Reads Claude Code's transcripts (`~/.claude/projects/<folder>/<id>.jsonl`) for History and Preview. |
-| `internal/gitdiff` | Default-branch detection, merge base, `--numstat`, patch, untracked files, worktrees; the Diff tab's commit, push and pull request. |
+| `internal/transcript` | Reads Claude Code's transcripts (`~/.claude/projects/<folder>/<id>.jsonl`) for History, Preview and the live Conversation tab. |
+| `internal/complete` | What a message can name: the slash commands of every source, and finding files by a few letters. |
+| `internal/gitdiff` | Default-branch detection, merge base, `--numstat`, patch, untracked files, worktrees; the Changes tab's commit, push and pull request. |
 | `internal/action` | The configured actions: validation, the `{input}` placeholder, and running a `run` action's command (own process group, timeout, output tail). |
 | `internal/server` | Routes, auth middleware, the SSE hub, session handlers, the terminal WebSocket. |
 | `web/` | `index.html`, its stylesheets in `css/` (one per cascade layer), its scripts in `js/` (one per feature, loaded in order) and vendored xterm.js, embedded with `go:embed`. |
@@ -102,14 +105,21 @@ socket), `github.com/stretchr/testify` (tests). Everything else is the standard 
 ## State machine
 
 Session state: `kind` (Trust, Idle, Working, Question, Permission, Done, Ended, Unknown), `since`, `seq`
-(incremented on every change), plus the content of the current kind. Trust counts as "needs you".
+(incremented on every change), plus the content of the current kind.
+
+A session is *blocked* while a menu is on its screen (Trust, Question, Permission) or it is stalled: it cannot go
+on, the screen reader leaves it alone, and a coordinator gets no notices. It *needs you* (`needsYou`) when it is
+blocked, or when its turn ended on an error or with `points` and was not marked as done. For a worker of a group
+only the error counts: its questions are its coordinator's.
 
 | Event | New state |
 |---|---|
 | any hook event with a non-empty `agent_id` | unchanged |
 | `SessionStart` | Idle |
-| `UserPromptSubmit`, `PostToolUse`, `PostToolUseFailure`, `PermissionDenied` | Working |
-| `PreToolUse` | Working; activity = tool name plus its `description` or `command` |
+| `UserPromptSubmit` while Working | unchanged: the prompt is queued, and the tool that runs goes on |
+| `UserPromptSubmit` otherwise | Working |
+| `PostToolUse`, `PostToolUseFailure`, `PermissionDenied` | Working; `last` = the call, `{tool, detail, description}`, which the row shows between two steps |
+| `PreToolUse` | Working; activity = tool name plus its `description` or `command`; `command` = the command of a Bash call; `description` = its `description` |
 | `PermissionRequest`, `tool_name` = `AskUserQuestion` | Question; questions with options and `multiSelect` |
 | `PermissionRequest`, any other tool | Permission; tool, command, description |
 | `PermissionRequest` whose `tool_input` does not parse | Unknown |
@@ -117,7 +127,9 @@ Session state: `kind` (Trust, Idle, Working, Question, Permission, Done, Ended, 
 | `StopFailure` | Done, marked as an error |
 | `SessionEnd` with `reason` `clear` or `resume` | unchanged: the next conversation starts in the same process |
 | `SessionEnd`, app `pane_gone`, `process_gone`, `closed` | Ended |
-| app `trust_prompt` | Trust |
+| app `trust_prompt` | Trust, with its `warning` |
+| app `permission_choices` for the current `seq`, while Permission | Permission, with `choices` and `warning`; `seq` stays, so an answer picked meanwhile is not stale |
+| app `reviewed` for the current `seq`, while Done | Done, marked `reviewed` |
 | app `interrupt`, app `denied` | Idle |
 | app `screen_prompt` | Question read from the screen, marked `fromScreen`; ignored when a hook already said what the session waits on |
 | app `screen_prompt_gone` for the current `seq` | back to the state the session was in before the menu appeared |
@@ -132,8 +144,9 @@ Session state: `kind` (Trust, Idle, Working, Question, Permission, Done, Ended, 
 | Question, option *i* (0-based) | `i+1` |
 | Question, free text | `len(options)+1`, then the text as literal, then `Enter` |
 | Question with several sub-questions or `multiSelect` | refused; the page says "Answer in the terminal" |
-| Permission, Allow | `1` |
-| Permission, Deny | the number of the `No` entry, read from `capture-pane`, then an app `denied` event |
+| Permission, choice *i* (0-based) | `i+1`, if the menu on the screen still has the choices the page showed, else refused; a `No` entry is followed by an app `denied` event |
+| Permission, Allow (no choices read yet) | `1` |
+| Permission, Deny (no choices read yet) | the number of the `No` entry, read from `capture-pane`, then an app `denied` event |
 | Permission, free text | Deny, then the text as a normal message (after Deny, Claude waits for "what to do instead") |
 | Message (Working, Done, Idle) | the text as literal, then `Enter`; while Working, Claude queues it |
 | Interrupt | `Escape`, then an app `interrupt` event |
@@ -148,6 +161,13 @@ answer never lands in a different prompt than the one on screen.
 A sent message counts as delivered only when its `UserPromptSubmit` arrives. If none arrives within 3 s, the
 server sends `Enter` once more; if there is still none after another 3 s, the page shows "Not sent. Check the
 terminal."
+
+Many slash commands start no turn and fire no hook (`/clear`, `/model`). A message that starts with `/` therefore also
+counts as delivered when, after those 3 s, the input box on the screen no longer holds it. Only a command still in the
+box gets the second `Enter`: on a screen the command opened, it would pick an entry.
+
+A message that ends in a file mention (`@path`) is typed with a space after it. Without one, Claude Code's own file list
+is still open and takes the `Enter`.
 
 ## HTTP API
 
@@ -170,6 +190,7 @@ Errors are `{message, code}`.
 | `POST /api/session/{id}/message` | `{text}`. |
 | `POST /api/session/{id}/send` | `{to, text}`: session `{id}` messages the session of its group named `to` (tmux name or id); see [Session groups](#session-groups). |
 | `POST /api/session/{id}/interrupt` | Sends Esc. |
+| `POST /api/session/{id}/review` | `{seq}`: marks a finished turn as done, so it stops needing the user. Sends no keys; 409 when the session moved on. |
 | `POST /api/session/{id}/action` | `{list, index, input}`: the action at `index` of `primary` or `secondary`. A `send` action goes through the message path (`{input}` replaced) and answers `{session}`. A `run` action runs `sh -c <command>` in the session's folder with `$INBOX_INPUT`, in its own process group, killed after 5 minutes, and answers `{run: {exitCode, output, truncated, timedOut}}` with the last 16 KiB of output; 409 while the session is working or its folder is unknown. An unknown action or a missing input is a 400. |
 | `GET /api/session/{id}/diff` | Files with +/−, patch, untracked files, and `uncommitted`: the paths a commit would take. |
 | `POST /api/session/{id}/commit` | `{message, paths}`: `git add --all -- <paths>`, `git commit -m <message> -- <paths>`, paths literal; answers `{output}`. 409 while the session is working. |
@@ -181,8 +202,11 @@ Errors are `{message, code}`.
 | `GET /api/screenshots/{name}` | That image, for the thumbnail: only a plain image name, a regular file of the folder. |
 | `GET /api/session/{id}/terminal` | WebSocket: the live terminal. |
 | `GET /api/conversations` | History: past conversations from the transcripts that no listed session holds, latest first. |
+| `GET /api/conversation/{id}/messages` | What was said and done in a conversation, live or past: `{version, entries, cut}`, the last 300 entries of the transcript's last 2 MB, oldest first. An entry is `user`, `claude`, `error` or `note` with `text`, or `tool` with `id`, `name`, `detail`, `output`, `done`, `failed`. With `?have=<version>`, 204 when nothing was written since; the page asks every 2 s while the Conversation tab is open. |
 | `GET /api/conversation/{id}/preview` | The first prompt, the last three prompts and Claude's last reply. |
 | `POST /api/conversation/{id}/resume` | `claude --resume <id>` in its folder as a new app session, with no prompt. `{id}` is the conversation's Claude id, or the id of the app session that last held it, listed or archived (404 when neither is known). An optional body `{model, effort, title}` starts it with `--model` and `--effort` (the values `POST /api/sessions` takes) and names it. 409 while it runs in a listed session or when its folder is gone. |
+| `GET /api/commands` | The slash commands a message can start with, `[{name, description, hint, source, screen}]`, for `?session=<id>` or, before a session starts, `?dir=<folder>`, which must be one `GET /api/repos` lists. See [Suggestions](#suggestions). |
+| `GET /api/files` | The files and folders (these end in `/`) that `?q=` finds in the same place, best first, at most 50. |
 | `GET /api/repos` | The folders a session can start in, in the start form's order, each with the `group` heading it is listed under: the repositories Claude ran in before (latest first), the workspaces, then the other repositories under the roots; or, with `repo_groups` configured, the groups' repositories and workspaces in config order, then the workspaces no group lists. |
 | `GET /api/config` | `{ide, pr, stripPrefix, embedOrigin, primaryActions, secondaryActions, presets, screenshots}`: which optional buttons the page shows (`pr`: `gh` is on PATH; `screenshots`: a folder is set), the prefix it leaves out of repository names, the origin that may frame it, the actions as `{label, kind, text, input, confirm, key, suggest}` (`kind` is `send` or `run`, `text` the prompt or command), and the start form's presets as configured. |
 | `GET /api/stream` | SSE: one message per state change, flagged `live`. |
@@ -204,7 +228,8 @@ can frame the app (clickjacking).
    `tmux new-session -d -s <name> -c <dir> -e INBOX_SESSION=<id> -x 200 -y 50 -- claude --settings <hook-settings.json> --permission-mode auto <prompt>`.
 5. Set `status off` and `mouse on` on that tmux session: no tmux bar in the page, and the mouse wheel scrolls.
 6. If no `SessionStart` arrives within 3 s, capture the pane; if it shows the trust question, append
-   `trust_prompt`. The page then asks "Trust this folder?".
+   `trust_prompt` with the warning about permissions the folder's settings give. The page then asks "Trust this
+   folder?".
 
 ## Session groups
 
@@ -260,9 +285,13 @@ History.
 Hooks do not cover everything Claude Code asks: a new MCP server, a usage limit, and other prompts reach the
 screen with no hook behind them. So the app reads the screen (`capture-pane`) of each session that runs in tmux,
 waits on nothing a hook reported, has no answer on its way, and has been quiet for 2 s. A numbered menu there
-becomes a `screen_prompt`, which the page shows as a question tagged "from screen"; when the menu leaves the
+becomes a `screen_prompt`, which the page shows as a question marked "read from the screen"; when the menu leaves the
 screen unanswered, a `screen_prompt_gone` puts the session back where it was. A session whose screen keeps
 showing the same menu is not recorded again.
+
+A permission's hook names the tool but not the menu's entries, so the app reads those too: at every poll for the
+first 3 s, as the menu is drawn a moment after the hook, then at the growing interval below, in case another menu
+takes its place. Each menu that differs from the last becomes a `permission_choices`.
 
 The wait between those reads starts at 2 s and doubles, up to 30 s, for every read that finds nothing — a session
 left finished overnight costs a handful of reads instead of one every two seconds. Anything worth watching puts it
@@ -307,7 +336,7 @@ process, which only detaches; the session keeps running.
 Base: `git symbolic-ref --short refs/remotes/origin/HEAD`, else the first of `origin/master`, `master`,
 `origin/main`, `main` that exists. Then `git merge-base HEAD <base>`, `git diff --numstat <mb>` and `git diff <mb>`
 (working tree, so uncommitted changes count), plus `git ls-files --others --exclude-standard` for new files.
-The patch is capped at 1 MiB and untracked files at 500. A workspace has no single repository, so its Diff tab
+The patch is capped at 1 MiB and untracked files at 500. A workspace has no single repository, so its Changes tab
 says so.
 
 `git status --porcelain -z --no-renames --untracked-files=all` lists the uncommitted paths; Commit takes the list
@@ -322,14 +351,39 @@ the browser Notification API: on a `live` change into Question or Permission, th
 session id), and clicking it focuses the window and selects that session. The Alerts toggle is kept in
 `localStorage`. A `#session=<id>` link selects that session; with `&only` after the id the page shows that session alone (the `solo` class on `<html>`, `responsive.css`).
 
-Actions: the primary chips render inside the composer, along the bottom of the reply box and beside its Send and
-Interrupt buttons (at most 60 drawn); `fitBar` keeps the ones of the first two rows, measured from the bar's own
-top, behind a "+N more" chip. A state with nothing to type into shows the same row on its own (`.composer.bare`). The menu (`#act-menu`, fixed, outside the
+The Conversation tab (`conversation.js`) draws `GET /api/conversation/{id}/messages`. Claude's text goes through
+`markdown.js`, which escapes it first and then adds its own tags, so a reply cannot put markup on the page. A redraw
+replaces only the entries that differ, and the view stays at the end only when it was there. A tool call without a
+result is left out while the session is live: the line at the end, or the request under the conversation, says it.
+
+Full screen (`fullscreen.js`) is the `full` class on `<html>`: the detail pane with the Terminal tab, fixed over the
+page. The way into the monitor is the browser's Fullscreen API. Quick search (`quick.js`) builds its list from what the
+page holds each time it is typed in; it asks the server only for the repositories, once.
+
+### Suggestions
+
+`suggest.js` shows the list for a `/` at the start of a message and for an `@` word. It is one popover, placed on the
+box being typed in and moved into the dialog for the New session form. Commands are fetched once a minute per place and
+filtered in the page; files are asked for as you type.
+
+`internal/complete` collects the commands, and the first source of a name wins: `.claude/skills` and `.claude/commands`
+from the session's folder up to the repository's root, then `~/.claude`, then the plugins that
+`plugins/installed_plugins.json` lists and the settings enable, then the skills Claude Code listed to Claude in the
+transcript (`skill_listing`), then the built-in commands. Nothing on disk lists those, so `builtin.go` does. Its `screen`
+flag marks the ones whose answer shows only in the terminal. Files come from `git ls-files`, or from a bounded walk where
+the folder is no repository.
+
+### Actions and frames
+
+Actions: the primary chips render inside the composer, along the bottom of the reply box and beside its Send
+button: the three sent most often (`shownChips`, counted per label in `localStorage`), the rest behind a "+N more"
+chip; `fitBar` still keeps them to two rows, measured from the bar's own top, on a narrow pane. A state with nothing to type into shows the same row on its own (`.composer.bare`). The menu (`#act-menu`, fixed, outside the
 detail so redraws leave it alone) draws its search box once and redraws only its rows, at most 200, so typing keeps
 the caret. An action greys out with the reason when the session cannot take it (a `send` while a question waits, a
 `run` while Claude works); the server checks again. A `confirm` action arms on the first click, like Close.
 
-Framed by `embed_origin`, the page adds the `framed` class (transparent background), posts `home:theme?` to the
+Framed by `embed_origin`, the page adds the `framed` class (transparent background, and
+surfaces drawn as shades of the text colour, so the parent's background runs through), posts `home:theme?` to the
 parent and applies the `home:theme` answers, which it accepts from that origin only. Its own requests still go to
 its own origin, so the embed origin is not added to the allowed `Origin`s.
 
@@ -345,7 +399,7 @@ message, so it can tell which session they went to.
 | Events from internal agents | Ignored when `agent_id` is set. |
 | Interrupt and Deny fire no hook | The app appends `interrupt` or `denied` after sending the keys. |
 | Folder not trusted yet | Trust screen detected after start → Trust state; the page offers Trust / Don't trust. |
-| An Enter does not submit | Delivery is confirmed by `UserPromptSubmit`; one retry, then "Not sent. Check the terminal." |
+| An Enter does not submit | Delivery is confirmed by `UserPromptSubmit`, for a slash command also by the input box; one retry, then "Not sent. Check the terminal." |
 | Answered in the terminal instead of the app | `PostToolUse` moves the state on; a later app answer gets 409 because `seq` changed. |
 | tmux pane disappears without `SessionEnd` | The 5 s check appends `pane_gone` → Ended. |
 | Claude Code changes a payload | An unparsable `PermissionRequest` gives Unknown; the page shows "Unknown state" and the Terminal tab. Unknown event names are ignored. |

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/bogdanlinitskiy/claude-inbox/internal/answer"
@@ -74,6 +75,8 @@ func (m *Manager) Answer(ctx context.Context, id string, a AnswerRequest) (Info,
 	wait.seq = s.Seq
 
 	switch {
+	case a.Option != nil && s.Kind == state.KindPermission:
+		return m.choose(ctx, e, s, screen, *a.Option, wait)
 	case a.Option != nil:
 		return m.sendExpectingHook(ctx, e, func() ([]answer.Step, error) { return answer.Option(s, *a.Option) }, wait)
 	case a.Text != nil && s.Kind == state.KindPermission:
@@ -81,7 +84,7 @@ func (m *Manager) Answer(ctx context.Context, id string, a AnswerRequest) (Info,
 			return Info{}, err
 		}
 		idle := state.Session{Kind: state.KindIdle}
-		return m.sendExpectingHook(ctx, e, func() ([]answer.Step, error) { return answer.Message(idle, *a.Text) }, pending{retryEnter: true})
+		return m.sendExpectingHook(ctx, e, func() ([]answer.Step, error) { return answer.Message(idle, *a.Text) }, prompted(*a.Text))
 	case a.Text != nil:
 		wait.retryEnter = true
 		return m.sendExpectingHook(ctx, e, func() ([]answer.Step, error) { return answer.FreeText(s, *a.Text) }, wait)
@@ -117,7 +120,16 @@ func (m *Manager) Message(ctx context.Context, id, prompt string) (Info, error) 
 	}
 	e.send.Lock()
 	defer e.send.Unlock()
-	return m.sendExpectingHook(ctx, e, func() ([]answer.Step, error) { return answer.Message(s, prompt) }, pending{retryEnter: true})
+	return m.sendExpectingHook(ctx, e, func() ([]answer.Step, error) { return answer.Message(s, prompt) }, prompted(prompt))
+}
+
+// prompted is what to wait for after a prompt or a slash command.
+func prompted(text string) pending {
+	p := pending{retryEnter: true}
+	if strings.HasPrefix(text, "/") && !strings.Contains(text, "\n") {
+		p.command = text
+	}
+	return p
 }
 
 // Interrupt stops the running turn. Claude Code fires no hook for it, so the app records it.
@@ -166,6 +178,49 @@ func (m *Manager) answerOnItsWay(e *entry, seq int) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return e.pending != nil && e.pending.isAnswer() && e.pending.seq == seq
+}
+
+// choose picks one entry of the permission menu.
+func (m *Manager) choose(ctx context.Context, e *entry, s state.Session, screen string, i int, wait pending) (Info, error) {
+	steps, denied, err := answer.Choice(s, screen, i)
+	if errors.Is(err, answer.ErrMenuChanged) {
+		// The page shows choices that are not on the screen any more: read them again at the next poll.
+		m.mu.Lock()
+		e.screenInterval, e.screenCheckedAt = 0, time.Time{}
+		m.mu.Unlock()
+	}
+	if err != nil {
+		return Info{}, err
+	}
+	if !denied {
+		return m.sendExpectingHook(ctx, e, func() ([]answer.Step, error) { return steps, nil }, wait)
+	}
+	if err := m.execute(ctx, e.pane, steps); err != nil {
+		return Info{}, err
+	}
+	if err := m.cfg.Store.AppendAppEvent(e.meta.ID, state.EventDenied, m.cfg.Now()); err != nil {
+		return Info{}, err
+	}
+	return m.Get(e.meta.ID)
+}
+
+// Review marks the finished turn with seq as done, so the session stops waiting on the user. It sends Claude
+// nothing.
+func (m *Manager) Review(id string, seq int) (Info, error) {
+	_, s, err := m.lookup(id)
+	if err != nil {
+		return Info{}, err
+	}
+	if seq != s.Seq {
+		return Info{}, ErrStale
+	}
+	if s.Kind != state.KindDone {
+		return Info{}, answer.ErrWrongState
+	}
+	if err := m.appendAppEvent(id, state.EventReviewed, state.SeqPayload{Seq: seq}); err != nil {
+		return Info{}, err
+	}
+	return m.Get(id)
 }
 
 // deny picks No on the permission menu. Claude Code fires no hook for it, so the app records it.
@@ -222,16 +277,18 @@ func (m *Manager) checkPending(ctx context.Context) {
 // settle decides what a send came to when no hook confirmed it in time. An answer landed if what it answered left
 // the screen: Allow on a long command fires no hook until the command ends. Otherwise one more Enter where that is
 // safe (the send ended with text and Enter; on a menu, Enter would pick the selected entry), then the send counts
-// as not delivered.
+// as not delivered. A slash command landed if it left the input box; only one still in there gets another Enter,
+// which anywhere else would pick an entry of the screen it opened.
 func (m *Manager) settle(ctx context.Context, e *entry, p *pending, now time.Time) {
-	landed := false
-	if p.isAnswer() {
+	landed, unread := false, false
+	if p.isAnswer() || p.command != "" {
 		screen, err := e.pane.tmux.Capture(ctx, e.pane.target)
 		if err != nil {
-			m.cfg.Logger.Error("capture screen to check an answer", "session", e.meta.ID, "err", err)
+			m.cfg.Logger.Error("capture screen to check what was sent", "session", e.meta.ID, "err", err)
 		} else {
 			landed = !p.stillOnScreen(screen)
 		}
+		unread = err != nil
 	}
 
 	m.mu.Lock()
@@ -242,13 +299,16 @@ func (m *Manager) settle(ctx context.Context, e *entry, p *pending, now time.Tim
 	}
 	retry := false
 	switch {
+	case landed && p.command != "":
+		e.pending = nil
+		e.delivery = DeliveryNone
 	case landed:
 		if err := m.appendAppEvent(e.meta.ID, state.EventAnswered, state.SeqPayload{Seq: p.seq}); err != nil {
 			m.cfg.Logger.Error("record answer", "session", e.meta.ID, "err", err)
 		}
 		e.pending = nil
 		e.delivery = DeliveryNone
-	case p.retryEnter && !p.retried:
+	case p.retryEnter && !p.retried && (p.command == "" || !unread):
 		p.retried = true
 		p.sentAt = now
 		retry = true

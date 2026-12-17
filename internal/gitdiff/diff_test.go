@@ -200,3 +200,17 @@ func TestAddWorktree(t *testing.T) {
 		require.ErrorIs(t, AddWorktree(ctx, repo, filepath.Join(t.TempDir(), "bad"), bad), ErrBadBranch, bad)
 	}
 }
+
+func TestFilesLeavesOutIgnoredOnes(t *testing.T) {
+	dir := newRepo(t, "main")
+	write(t, dir, ".gitignore", "*.log\n")
+	write(t, dir, "new file.txt", "x")
+	write(t, dir, "debug.log", "x")
+
+	files, err := Files(context.Background(), dir)
+
+	require.NoError(t, err)
+	assert.Contains(t, files, ".gitignore")
+	assert.Contains(t, files, "new file.txt")
+	assert.NotContains(t, files, "debug.log")
+}

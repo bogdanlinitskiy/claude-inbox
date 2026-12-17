@@ -1,0 +1,71 @@
+@layer conversation {
+  /* What was said and done, as text: your words in a bubble, Claude's as prose, the commands folded away. */
+  .thread {
+    position: relative;
+    flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable both-edges;
+    display: grid; grid-template-columns: minmax(0, var(--column)); justify-content: center; align-content: start;
+    gap: 16px; padding: 22px 24px 20px; line-height: 1.6;
+  }
+  .said-user {
+    justify-self: end; max-width: min(85%, 62ch); padding: 9px 14px; border-radius: 12px;
+    background: var(--surface-2); white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  .said-note { color: var(--muted); font-size: var(--t-sm); }
+  .said-error { color: var(--fail); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+  .prose {
+    min-width: 0; overflow-wrap: anywhere;
+    & > * { margin: 0 0 12px; }
+    & > :last-child { margin-bottom: 0; }
+    & p, & ul, & ol { text-wrap: pretty; }
+    & h3, & h4 { font: 650 var(--t-lg)/1.4 var(--font-ui); margin-top: 20px; }
+    & h3 { font-size: var(--t-lg); }
+    & > :first-child { margin-top: 0; }
+    & ul, & ol { padding-left: 22px; }
+    & li + li { margin-top: 4px; }
+    & code { padding: 1px 5px; border-radius: 4px; background: var(--surface-2); font-variant-ligatures: none; }
+    & pre { padding: 11px 14px; border-radius: var(--r-control); background: var(--surface-2); overflow-x: auto; }
+    & pre code { padding: 0; background: none; font: 500 var(--t-code)/1.6 var(--font-mono); font-variant-ligatures: none; }
+    & a { color: inherit; text-underline-offset: 3px; }
+    & blockquote > * { margin: 0 0 8px; &:last-child { margin: 0; } }
+    & blockquote { padding: 9px 14px; border-radius: var(--r-control); background: var(--surface-2); }
+    & hr { border: 0; border-top: 1px solid var(--line); }
+    & .table { overflow-x: auto; }
+    & table { border-collapse: collapse; font-size: var(--t-sm); }
+    & :is(th, td) { padding: 6px 16px 6px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  }
+
+  /* A run of tool calls: one line, and each call with its output behind it. */
+  .ran {
+    min-width: 0; color: var(--muted); font-size: var(--t-md);
+    & summary {
+      display: flex; align-items: center; gap: 8px; width: fit-content; max-width: 100%;
+      border-radius: 5px; cursor: pointer; list-style: none;
+      &::-webkit-details-marker { display: none; }
+      &:hover { color: var(--fg); }
+    }
+    & summary > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    & summary code { margin-left: 3px; }
+    & summary .turn { width: 15px; height: 15px; transition: rotate 140ms ease; }
+    &[open] summary .turn { rotate: 90deg; }
+    & .bad { color: var(--fail); }
+  }
+  .ran.running summary > .ico:first-child { color: var(--work); }
+  .calls { display: grid; gap: 8px; margin-top: 10px; }
+  .call {
+    padding: 11px 14px; border-radius: var(--r-control); background: var(--surface-2); color: var(--fg);
+    & b { display: block; margin-bottom: 3px; font-size: var(--t-sm); font-weight: 600; color: var(--muted); }
+    & pre {
+      margin: 0; max-height: 22em; overflow: auto; font: 500 var(--t-code)/1.6 var(--font-mono);
+      white-space: pre-wrap; overflow-wrap: anywhere; font-variant-ligatures: none;
+    }
+    & pre + pre { margin-top: 8px; color: var(--muted); }
+    &.failed pre + pre { color: var(--fail); }
+  }
+  .now {
+    display: flex; align-items: center; gap: 9px; min-width: 0; color: var(--muted);
+    & .ico { color: var(--work); }
+    & span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    & code { margin-left: 3px; font-size: var(--t-code); }
+  }
+}

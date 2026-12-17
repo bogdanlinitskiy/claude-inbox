@@ -7,10 +7,11 @@ runs a shell command in its folder and shows you the output.
 
 They live in `~/.config/claude-inbox/config.json`, in two lists:
 
-- `primary_actions` become the row of actions along the bottom of the reply box, two rows at most; the rest sit
-  behind a "+N more" chip that opens them in a searchable list. Each one leads with where it acts: `>` types at
+- `primary_actions` become the row of actions along the bottom of the reply box: the three you send most often
+  (counted in this browser; the order of the list breaks a tie), and the rest behind a "+N more" chip that opens
+  them all in a searchable list. Their <kbd>Alt</kbd> keys work for the ones behind it too. Each one leads with where it acts: `>` types at
   Claude's prompt, `$` runs a shell command in the session's folder.
-- `secondary_actions` fill the Actions menu in the session header (or press <kbd>.</kbd>), which opens with its
+- `secondary_actions` fill **Actions** of the session menu (or press <kbd>.</kbd>), which opens with its
   search box focused.
 
 Both take the same entries, an action may be in both, and neither has a size limit.

@@ -9,7 +9,7 @@ small: GitHub paints a page slowly above a few MB, and a wide GIF is unreadable 
 | `answer-option.gif` | README, guide (Answering) | A question answered with one of its options. |
 | `answer-permission.gif` | README, guide (Answering) | A command Claude asks to run, allowed. |
 | `answer-text.gif` | README, guide (Answering) | A question answered in your own words. |
-| `tabs.gif` | README, guide (Tabs) | The Terminal tab, then the session's change in the Diff tab. |
+| `tabs.gif` | README, guide (Tabs) | The Terminal tab, then the session's change in the Changes tab, called Diff when it was recorded. |
 | `start.gif` | README, guide (Starting a session) | New session: the row appears, then turns Working. |
 | `actions.gif` | README, actions.md | The Status action and its output. |
 

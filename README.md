@@ -60,10 +60,10 @@ Open the link it prints. Other install paths, the Docker build and what `setup` 
 
 ## What you get
 
-- **An inbox** — Needs you, Working, Done; each row with its repository, branch, state and how long it has been
-  in it. Sessions on one ticket sit together.
-- **Answers in the app** — option buttons and free text for questions, Allow / Deny for permissions, a message box
-  and Interrupt while Claude works.
+- **An inbox** — Needs you, Working, Done, Idle; each row with its repository, state and how long it has been
+  in it. Sessions on one ticket sit together, and <kbd>Ctrl</kbd>+<kbd>K</kbd> searches everything.
+- **Answers in the app** — option buttons and free text for questions, Claude's own choices for permissions, a message box
+  and Stop while Claude works.
 
   ![Answering a question with one of its options](docs/media/answer-option.gif)
 
@@ -71,9 +71,10 @@ Open the link it prints. Other install paths, the Docker build and what `setup` 
 
   ![Answering a question in your own words](docs/media/answer-text.gif)
 
-- **Terminal and diff** — the live tmux pane, and `git diff` against the merge base with the default branch.
+- **Conversation, terminal and changes** — what was said and done as readable text, the live tmux pane (also full
+  screen), and `git diff` against the merge base with the default branch.
 
-  ![The Terminal tab, then the session's change in the Diff tab](docs/media/tabs.gif)
+  ![The Terminal tab, then the session's change in the Changes tab](docs/media/tabs.gif)
 
 - **New sessions** — pick a repository, a ticket and a first message, optionally in a fresh git worktree.
 
@@ -108,4 +109,5 @@ share the link. More: [docs/security.md](docs/security.md).
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The vendored xterm.js is MIT too (`web/vendor/LICENSE-xterm`).
+MIT, see [LICENSE](LICENSE). The vendored xterm.js and the icons after Tabler Icons are MIT too
+(`web/vendor/LICENSE-xterm`, `web/vendor/LICENSE-tabler`).
