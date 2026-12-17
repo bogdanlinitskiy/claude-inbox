@@ -9,6 +9,9 @@
     container-type: inline-size;
 
     &.empty { grid-template-rows: minmax(0, 1fr); }
+    /* The terminal keeps half the height: the session's tmux window takes this view's size, and a menu that does not
+       fit on it cannot be read, so it cannot be answered (internal/answer, ParseMenu). The request scrolls in the rest. */
+    &:has(.term-host) { grid-template-rows: auto auto minmax(50%, 1fr) minmax(0, auto); }
   }
 
   /* Title and state, the full-screen button and one menu for the rest. */

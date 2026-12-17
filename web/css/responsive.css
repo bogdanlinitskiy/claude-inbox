@@ -65,6 +65,7 @@ html.solo:not(.full) .d-head { display: none; }
 html.solo .tabs:empty { display: none; }
 /* Without its header the pane's rows are tabs, session, message box; an empty pane is one row. */
 html.solo:not(.full) .main .detail { display: grid; grid-template-rows: auto minmax(72px, 1fr) minmax(0, auto); }
+html.solo:not(.full) .main .detail:has(.term-host) { grid-template-rows: auto minmax(50%, 1fr) minmax(0, auto); }
 html.solo .main .detail.empty { grid-template-rows: minmax(0, 1fr); }
 
 /* Full screen: the open session's terminal over the whole page, its name and the way out above it. */
