@@ -15,14 +15,17 @@ The blocks, always in this order:
 
 - **Needs you** — a session waiting on a question, a permission or a folder it does not trust, one that stopped with
   an error, and one whose last reply ends with two or more numbered questions. The row says which, then the
-  question, the error, or the command Claude wants to run. **Mark as done** in the session moves a stopped or
+  question, the error, or what the command Claude wants to run is for (the command itself when Claude gave no
+  description). **Mark as done** in the session moves a stopped or
   finished one to Done without sending Claude anything.
 - **Pinned** — the sessions you pinned with **Pin to top** in the session menu, whatever their state. A pinned session that needs you shows under Needs you until it is answered. **Unpin** puts it back
   in its state block. A session of a group stays in its group and has no Pin.
 - **Groups** — one block per group of sessions started together (see
   [Several repositories at once](#several-repositories-at-once)).
-- **Working** — Claude is busy. The row shows the command it runs, or what else it is doing.
-- **Done** — finished or idle, with the last message.
+- **Working** — Claude is busy. The row says what the command it runs is for, in Claude's words (the command itself
+  when it gave none), or what else it is doing; between two steps, the last thing it did ("Last: wrote progress.md").
+- **Done** — finished, with the last message.
+- **Idle** — waiting for a new prompt.
 
 A group's sessions stay in its block whatever their state. Each row is named by its ticket when the sessions have
 different ones, else by its repository. A worker that finishes with questions asks its coordinator, not you, so it
@@ -58,7 +61,7 @@ The reply box under the open session changes with its state:
 | Question | The options Claude offered, and free text |
 | Permission | Every choice Claude Code offers, such as Allow once, Always allow, or Deny, and free text that denies and says what to do instead |
 | Untrusted folder | Trust / Don't trust |
-| Working | A message box (Claude reads it after the current step) and Stop |
+| Working | A message box (Claude reads it after the current step); **Stop** sits in the session's header, next to Working |
 | Idle or finished | A message box |
 | Stopped with an error | The error, **Mark as done**, and a message box |
 
@@ -80,11 +83,11 @@ When a finished turn ends with two or more numbered questions, the reply box sho
 Later, and a note. **Send answers** types them as one message, one line a point (`1 = yes`, `2 = no: keep it`); a
 point you leave blank is left out.
 
-With `screenshots` set ([configuration.md](configuration.md)), **Screenshot** (<kbd>Alt</kbd>+<kbd>I</kbd>)
+With `screenshots` set ([configuration.md](configuration.md)), the camera button next to Send (<kbd>Alt</kbd>+<kbd>I</kbd>)
 attaches the newest image of that folder to your next message; the message carries its path, so the session opens
-the file itself.
+the file itself. The first message of a new session takes one the same way, in New session and on the start screen.
 
-Your own buttons sit under the reply box and in **Actions** of the session menu, see [actions.md](actions.md). While a session
+Your own buttons, the three you use most, sit under the reply box and in **Actions** of the session menu, see [actions.md](actions.md). While a session
 waits on a choice, the ones under the reply box step aside.
 
 Answers are typed into the session's tmux pane, so Claude sees exactly what it would see from the keyboard.
@@ -102,11 +105,13 @@ because you answered it in the terminal instead, the row goes back to what it sh
 
 ## Tabs
 
-- **Conversation** — what you and Claude said, as text, read from Claude Code's own transcript and kept up to date. The
-  commands and file reads between two messages are folded into one line; click it to see each with its output. A very
-  long conversation shows its last part.
+A session opens on Terminal; one outside tmux has none, and opens on Conversation.
+
 - **Terminal** — the session's live tmux pane: readable, scrollable and typeable, for anything the app's own
   controls don't cover. A URL in it opens in a new browser tab when clicked.
+- **Conversation** — what you and Claude said, as text, read from Claude Code's own transcript and kept up to date. The
+  commands and file reads between two messages are folded into one line; click it to see each with its output. The
+  command running now says what it is for, and opens to the command. A very long conversation shows its last part.
 - **Changes** — `git diff` against the merge base with the repository's default branch, including uncommitted and
   untracked files. Its buttons:
   - **Commit N files** — asks for a message (it starts with the branch name) and commits exactly the files that are

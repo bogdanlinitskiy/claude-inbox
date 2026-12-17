@@ -108,8 +108,12 @@ function threadParts(s) {
   return parts;
 }
 
+// nowHtml is what the session does now: a command with a description says that, and opens to the command itself.
 function nowHtml(s) {
-  const { command, activity } = s.state;
+  const { command, activity, description } = s.state;
+  if (command && description) {
+    return `<details class="ran running"><summary>${icon('working', 'spin')}<span>Running: ${esc(description)}</span>${icon('chevron', 'turn')}</summary><div class="calls"><div class="call"><b>Command</b><pre>${esc(command)}</pre></div></div></details>`;
+  }
   return `<p class="now">${icon('working', 'spin')}<span>${command ? `Running <code>${esc(command)}</code>` : esc(activity || 'Working')}</span></p>`;
 }
 

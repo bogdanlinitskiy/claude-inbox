@@ -20,7 +20,7 @@
     min-height: 34px; padding: 0 13px;
     border: 1px solid var(--line-2); border-radius: var(--r-control);
     background: none; color: var(--fg);
-    font: 600 14px var(--font-ui); white-space: nowrap; text-decoration: none;
+    font: 600 var(--t-sm) var(--font-ui); white-space: nowrap; text-decoration: none;
     transition: background-color 120ms ease, color 120ms ease;
 
     /* :where() keeps this hover below every variant's own background, so it never greys out a primary or armed
@@ -51,7 +51,7 @@
   .state {
     --tone: var(--muted);
     display: inline-flex; align-items: center; gap: 6px; flex: none;
-    color: var(--tone); font: 600 14px var(--font-ui); white-space: nowrap;
+    color: var(--tone); font: 600 var(--t-sm) var(--font-ui); white-space: nowrap;
   }
   .s-wait { --tone: var(--wait); }
   .s-fail { --tone: var(--fail); }
@@ -71,7 +71,7 @@
     & button {
       display: flex; align-items: center; justify-content: space-between; gap: 18px;
       min-height: 36px; padding: 0 10px; border: 0; border-radius: var(--r-control);
-      background: none; text-align: left; font: 500 14.5px var(--font-ui);
+      background: none; text-align: left; font: 500 var(--t-md) var(--font-ui);
       &:hover { background: var(--surface-3); }
       &:focus-visible { outline-offset: -2px; }
       &.danger { color: var(--fail); }
@@ -89,7 +89,7 @@
     background: var(--surface-1); color: var(--fg); box-shadow: var(--pop-shadow);
 
     & h3 { margin: 0 0 14px; font: 650 var(--t-lg) var(--font-ui); }
-    & dl { display: grid; grid-template-columns: auto auto; gap: 9px 22px; margin: 0; font-size: 14px; align-items: center; }
+    & dl { display: grid; grid-template-columns: auto auto; gap: 9px 22px; margin: 0; font-size: var(--t-sm); align-items: center; }
     & dt { color: var(--muted); }
     & dd { margin: 0; }
     & [hidden] + dd { display: none; }

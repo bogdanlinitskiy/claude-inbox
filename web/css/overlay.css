@@ -53,7 +53,7 @@
   }
 
   .modal-body { display: grid; gap: var(--s3); padding: 17px 18px 18px; }
-  .modal h3 { margin: 0; font: 700 17px var(--font-ui); letter-spacing: -0.015em; }
+  .modal h3 { margin: 0; font: 700 var(--t-lg) var(--font-ui); letter-spacing: -0.015em; }
   .modal .hint { margin: 0; font-size: var(--t-sm); color: var(--muted); }
 
   .field {
@@ -115,7 +115,15 @@
      laptop screen. Start stays on screen while the form scrolls: the actions stick to the dialog's bottom edge. */
   #overlay { width: min(960px, calc(100% - 32px)); margin-top: 3vh; max-height: 94vh; }
   /* The first message is often a paragraph: room for several lines from the start. */
-  #ns-prompt { min-height: 7.5lh; }
+  #ns-prompt { min-height: 7.5lh; width: 100%; padding-right: 44px; }
+  /* The camera sits in the box's corner, as it does beside Send in the message box. */
+  .ns-message { position: relative; display: grid; }
+  .ns-message [data-start="shot"] { position: absolute; right: 5px; bottom: 5px; }
+  #ns-shot:empty { display: none; }
+  /* An attached screenshot takes its preview's height (54px, answer.css .shot) and the field's gap from the box, so
+     the dialog keeps its size. */
+  .field:has(#ns-shot .shot) #ns-prompt { min-height: calc(7.5lh - 59px); }
+  #ns-shot .shot { margin: 0; }
   #overlay .modal-actions {
     position: sticky; bottom: -18px; z-index: 1;
     margin: 0 -18px -18px; padding: 12px 18px;
@@ -207,7 +215,7 @@
     border-radius: var(--r-pill); background: var(--surface-1); box-shadow: inset 0 0 0 1px var(--line-2);
     & button {
       width: 22px; height: 22px; padding: 0; border: 0; border-radius: var(--r-pill);
-      background: none; color: var(--muted); font: 600 13px/1 var(--font-ui);
+      background: none; color: var(--muted); font: 600 var(--t-sm)/1 var(--font-ui);
     }
     & button:hover:not(:disabled) { color: var(--fg); background: var(--surface-3); }
     & button:disabled { opacity: 0.3; }
@@ -235,7 +243,7 @@
   .quick { width: min(620px, calc(100% - 32px)); margin-top: 12vh; max-height: 76vh; overflow: hidden; scrollbar-gutter: auto; }
   .quick-field {
     display: flex; align-items: center; gap: 11px; padding: 0 16px; color: var(--muted); border-bottom: 1px solid var(--line);
-    & input { flex: 1; min-width: 0; height: 54px; border: 0; background: none; color: var(--fg); font-size: 17px; outline: 0; }
+    & input { flex: 1; min-width: 0; height: 54px; border: 0; background: none; color: var(--fg); font-size: var(--t-lg); outline: 0; }
     & input::placeholder { color: var(--muted); opacity: 1; }
   }
   #quick-list {
@@ -244,7 +252,7 @@
     & li[aria-selected="true"] { background: var(--surface-3); }
     & li .ico { color: var(--tone, var(--muted)); }
     & li b { min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    & li span { margin-left: auto; flex: 0 1 auto; min-width: 60px; text-align: right; font-size: 14px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    & li span { margin-left: auto; flex: 0 1 auto; min-width: 60px; text-align: right; font-size: var(--t-sm); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     & .none { color: var(--muted); cursor: default; }
   }
 

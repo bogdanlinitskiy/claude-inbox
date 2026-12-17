@@ -15,6 +15,8 @@ type View struct {
 	PermissionMode string      `json:"permissionMode,omitempty"`
 	Activity       string      `json:"activity,omitempty"`
 	Command        string      `json:"command,omitempty"`
+	Description    string      `json:"description,omitempty"`
+	Last           *Call       `json:"last,omitempty"`
 	Questions      []Question  `json:"questions,omitempty"`
 	Permission     *Permission `json:"permission,omitempty"`
 	Choices        []Option    `json:"choices,omitempty"`
@@ -38,6 +40,8 @@ func (s Session) View() View {
 		PermissionMode: s.PermissionMode,
 		Activity:       s.Activity,
 		Command:        s.Command,
+		Description:    s.Description,
+		Last:           s.Last,
 		Questions:      s.Questions,
 		Permission:     s.Permission,
 		Choices:        s.Choices,

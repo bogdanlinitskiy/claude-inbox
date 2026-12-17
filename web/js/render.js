@@ -71,8 +71,9 @@ function rowTextHtml(s) {
   const loud = needs(s) || st.failed || st.kind === 'unknown';
   const word = `<span class="${loud ? 'k' : 'sr'}">${esc(state.label)}${loud ? '' : ': '}</span>`;
   let text = esc(summary(s));
-  if (st.kind === 'working' && !st.stalled && st.command) text = `<code>${esc(st.command)}</code>`;
-  if (st.kind === 'permission' && st.permission?.tool === 'Bash') text = `<code>${esc(st.permission.detail)}</code>`;
+  // A command says what it is for in Claude's words when it gave them; the command itself only otherwise.
+  if (st.kind === 'working' && !st.stalled && st.command) text = st.description ? esc(st.description) : `<code>${esc(st.command)}</code>`;
+  if (st.kind === 'permission' && st.permission?.tool === 'Bash') text = st.permission.description ? esc(st.permission.description) : `<code>${esc(st.permission.detail)}</code>`;
   return `<span class="row-text">${word}${text}</span>`;
 }
 
@@ -259,7 +260,7 @@ function drawHead(head, tabList) {
 
 // A session outside tmux has no terminal the app can attach to.
 function tabsOf(s) {
-  const list = s.inTmux ? ['conversation', 'terminal', 'diff'] : ['conversation', 'diff'];
+  const list = s.inTmux ? ['terminal', 'conversation', 'diff'] : ['conversation', 'diff'];
   return s.group ? [...list, 'group'] : list;
 }
 
@@ -311,9 +312,11 @@ const BACK = `<button type="button" class="btn quiet icon back" data-act="back" 
 // The header is the title, the state and the full-screen button; everything you do to the session is in one menu.
 function headHtml(s) {
   if (isFull()) return fullHeadHtml(s);
-  return `${BACK}${titleHtml(s)}${stateHtml(stateOf(s))}
+  // Stop sits next to the state it ends, away from Send.
+  const stop = s.inTmux && s.state.kind === 'working' ? `<button type="button" class="btn small" data-act="interrupt" title="Stop the current step">${icon('stop')}Stop</button>` : '';
+  return `${BACK}${titleHtml(s)}${stateHtml(stateOf(s))}${stop}
     <div class="d-tools">
-      ${s.inTmux ? `<button type="button" class="btn quiet" data-act="full" title="Full screen terminal (Ctrl+Shift+F)" aria-label="Full screen terminal">${icon('full')}<span class="label">Full screen</span></button>` : ''}
+      ${s.inTmux ? `<button type="button" class="btn quiet" data-act="full" title="Full-screen terminal (Ctrl+Shift+F)" aria-label="Full-screen terminal">${icon('full')}<span class="label">Full-screen terminal</span></button>` : ''}
       <button type="button" class="btn quiet icon" id="open-session-menu" popovertarget="session-menu" aria-label="Session menu" title="Session menu">${icon('dots')}</button>
     </div>`;
 }

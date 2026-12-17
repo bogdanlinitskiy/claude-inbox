@@ -14,7 +14,7 @@
     flex: 1; min-width: 0;
     display: flex; flex-wrap: wrap; align-items: center; gap: 5px;
   }
-  .glyph { font: 600 12px var(--font-mono); color: var(--muted); }
+  .glyph { font: 600 var(--t-xs) var(--font-mono); color: var(--muted); }
 
   .act-bar .chip {
     display: inline-flex; align-items: center; gap: 6px;
@@ -83,7 +83,7 @@
         & input {
           flex: 1; min-width: 0; height: 28px; padding: 0 var(--s2);
           border: 1px solid var(--accent); border-radius: var(--r-control);
-          background: var(--surface-2); font: 500 12.5px var(--font-ui);
+          background: var(--surface-2); font: 500 var(--t-xs) var(--font-ui);
           &:focus { outline: 0; box-shadow: 0 0 0 1px var(--accent); }
         }
       }
@@ -100,7 +100,7 @@
   /* An action's Alt key, quiet: it is a hint for the keyboard, not a second label. */
   .act-key {
     margin-left: 2px; padding: 0 4px; min-width: 0; box-shadow: none;
-    font: 600 12px var(--font-ui); color: var(--muted); background: var(--surface-2); border-radius: 4px;
+    font: 600 var(--t-xs) var(--font-ui); color: var(--muted); background: var(--surface-2); border-radius: 4px;
   }
 
   /* What an action's input offers to pick, under its field. */
@@ -114,14 +114,14 @@
       &:hover { background: var(--surface-3); }
       & b { font: 600 var(--t-xs) var(--font-ui); }
       & .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      & .st { font: 600 12px var(--font-ui); color: var(--muted); }
+      & .st { font: 600 var(--t-xs) var(--font-ui); color: var(--muted); }
       & .st-open { color: var(--done); }
       & .st-merged { color: var(--accent); }
     }
   }
 
   .kind {
-    font: 600 12px var(--font-ui); padding: 2px 7px; border-radius: var(--r-pill);
+    font: 600 var(--t-xs) var(--font-ui); padding: 2px 7px; border-radius: var(--r-pill);
     &.send { color: var(--work); background: color-mix(in oklab, var(--work) 15%, transparent); }
     &.run { color: var(--info); background: color-mix(in oklab, var(--info) 15%, transparent); }
   }

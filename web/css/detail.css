@@ -34,7 +34,7 @@
   .tabs { display: flex; gap: 20px; padding: 0 24px; border-bottom: 1px solid var(--line); overflow-x: auto; overflow-y: hidden; }
   .tab {
     border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted);
-    padding: 7px 0 8px; font: 600 14.5px var(--font-ui); white-space: nowrap;
+    padding: 7px 0 8px; font: 600 var(--t-md) var(--font-ui); white-space: nowrap;
     &:hover { color: var(--fg); }
     &:focus-visible { outline-offset: -3px; }
     &[aria-selected="true"] { color: var(--fg); border-color: var(--fg); }
@@ -77,7 +77,7 @@
     & label {
       position: relative; display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; max-width: 100%;
       border: 1px solid var(--line-2); border-radius: var(--r-control);
-      background: var(--surface-2); color: var(--muted); font: 600 14px var(--font-ui);
+      background: var(--surface-2); color: var(--muted); font: 600 var(--t-sm) var(--font-ui);
       overflow-wrap: anywhere; cursor: pointer;
       &:hover { background: var(--surface-3); color: var(--fg); }
       &:has(:checked) { border-color: var(--fg); background: var(--surface-3); color: var(--fg); }
@@ -109,7 +109,7 @@
   }
   .diff-head {
     display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) 14px;
-    font-size: 14px; color: var(--muted);
+    font-size: var(--t-sm); color: var(--muted);
   }
   .diff-acts { display: flex; flex-wrap: wrap; gap: var(--s2); margin-left: auto; }
 
@@ -120,7 +120,7 @@
 
   .file {
     display: flex; align-items: center; gap: 10px; padding: var(--s2) var(--s3);
-    font: 500 13px/1.45 var(--font-mono); font-variant-numeric: tabular-nums;
+    font: 500 var(--t-code)/1.45 var(--font-mono); font-variant-numeric: tabular-nums;
     font-variant-ligatures: none;   /* a path is literal too; after the shorthand, which resets it */
 
     & .path { flex: 1; min-width: 0; overflow-wrap: anywhere; }
@@ -129,7 +129,7 @@
   summary.file {
     cursor: pointer; list-style: none;
     &::-webkit-details-marker { display: none; }
-    &::before { content: "\203A"; color: var(--faint); font-size: 14px; line-height: 1; transition: rotate 160ms ease; }
+    &::before { content: "\203A"; color: var(--faint); font-size: var(--t-sm); line-height: 1; transition: rotate 160ms ease; }
     &:hover { background: var(--surface-2); }
   }
   .file-diff[open] > summary.file::before { rotate: 90deg; }
@@ -161,7 +161,7 @@
     /* No ligatures in a patch: JetBrains Mono draws != as a single ≠ and -> as an arrow, and a diff is read
        character by character. It must show what the file says. Declared after the shorthand, which resets it. */
     & pre {
-      margin: 0; padding: var(--s2) 0; min-width: max-content; font: 500 13px/1.6 var(--font-mono);
+      margin: 0; padding: var(--s2) 0; min-width: max-content; font: 500 var(--t-code)/1.6 var(--font-mono);
       font-variant-ligatures: none;
     }
     & .h { display: block; padding: 0 var(--s3); white-space: pre; }
@@ -195,7 +195,7 @@
   }
   .g-who { min-width: 0; }
   .g-log { display: grid; gap: var(--s3); }
-  .g-msg { display: grid; gap: 2px; font-size: 14px; }
+  .g-msg { display: grid; gap: 2px; font-size: var(--t-sm); }
   .g-route {
     display: flex; gap: var(--s2); font: 600 var(--t-sm) var(--font-ui); color: var(--fg); overflow-wrap: anywhere;
     & time { margin-left: auto; color: var(--faint); font-weight: 500; }

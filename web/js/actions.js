@@ -19,10 +19,26 @@ function actionBlocked(s, a) {
   return ['idle', 'done', 'working'].includes(s.state.kind) ? '' : 'Answer the question first: a message would land in it.';
 }
 
+// The primary actions used most, by how often each label was sent from this browser; config order breaks a tie and
+// keeps their order on the bar, so a chip does not jump while you reach for it.
+function shownChips() {
+  const uses = readSetting('actionUses', {});
+  const list = pageConfig.primaryActions;
+  const top = list.map((a, i) => i).sort((x, y) => (uses[list[y].label] || 0) - (uses[list[x].label] || 0) || x - y);
+  return top.slice(0, SHOWN_CHIPS).sort((x, y) => x - y);
+}
+
+function countUse(a) {
+  const uses = readSetting('actionUses', {});
+  uses[a.label] = (uses[a.label] || 0) + 1;
+  writeSetting('actionUses', uses);
+}
+
 function actionBarHtml(s) {
   const list = pageConfig.primaryActions;
   if (!list.length) return '';
-  const chips = list.slice(0, MAX_CHIPS).map((a, i) => {
+  const chips = shownChips().map(i => {
+    const a = list[i];
     const key = actionKey(s, PRIMARY, i);
     const why = actionBlocked(s, a);
     const running = runningActions.has(key);
@@ -89,6 +105,7 @@ function activate(s, list, i, input = '') {
   }
   armedAction = null;
   closeMenu();
+  if (list === PRIMARY) countUse(a);
   perform(s, list, i, a, input);
 }
 

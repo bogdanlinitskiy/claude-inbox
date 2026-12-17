@@ -14,10 +14,11 @@ function renderStart() {
         <h2>Start a session</h2>
         <fieldset class="repos" id="start-repos"><legend class="sr">Repository</legend><p class="hint">Loading…</p></fieldset>
         <div class="composer">
+          <div id="start-shot"></div>
           <label class="sr" for="start-prompt">First message</label>
           <textarea id="start-prompt" rows="3" placeholder="What should Claude do? e.g. Fix the flaky login test"></textarea>
           <div class="composer-foot"><button type="button" class="btn" data-start="more">More options</button>
-            <div class="composer-send"><button type="submit" class="btn primary" id="start-submit" disabled>Start session</button></div></div>
+            <div class="composer-send"><button type="button" class="btn quiet icon" data-start="shot" title="Attach the newest screenshot (Alt+I)" aria-label="Attach the newest screenshot" hidden>${icon('camera')}</button><button type="submit" class="btn primary" id="start-submit" disabled>Start session</button></div></div>
         </div>
         <p class="form-error" id="start-error" role="alert" hidden></p>
         <p class="hint">Claude runs in tmux, in auto mode. Sessions you start with claude-tmux in a terminal show up here too.</p>
@@ -27,6 +28,7 @@ function renderStart() {
     $('#start-prompt').value = startDraft;
     loadStartRepos();
   }
+  drawStartShot();
   renderStartPast();
 }
 
@@ -86,8 +88,9 @@ async function startHere() {
   submit.disabled = true;
   $('#start-error').hidden = true;
   try {
-    const info = await api('POST', '/api/sessions', { dir, prompt: startDraft.trim() });
+    const info = await api('POST', '/api/sessions', { dir, prompt: withShotPath(startShot, startDraft.trim()) });
     startDraft = '';
+    startShot = null;
     apply({ session: info, live: false });
     select(info.id);
     toast(`Started ${info.tmuxName}`, 'Running in tmux. It shows up here when it needs you.');
@@ -111,5 +114,10 @@ $('#pane').addEventListener('click', e => {
   if (!b) return;
   if (b.dataset.start === 'more') moreOptions();
   if (b.dataset.start === 'history') openHistory(true);
+  if (b.dataset.start === 'shot') attachShot();
+  if (b.dataset.start === 'unshot') {
+    startShot = null;
+    drawStartShot();
+  }
   if (b.dataset.resume && past.has(b.dataset.resume)) resumeConversation(past.get(b.dataset.resume), b);
 });

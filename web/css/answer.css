@@ -19,15 +19,15 @@
   .ask-head {
     display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 10px;
     & .who { font: 650 var(--t-lg) var(--font-ui); color: var(--tone); }
-    & .tool { font-size: 14px; color: var(--muted); }
-    & .ago { margin-left: auto; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--muted); }
+    & .tool { font-size: var(--t-sm); color: var(--muted); }
+    & .ago { margin-left: auto; font-size: var(--t-sm); font-variant-numeric: tabular-nums; color: var(--muted); }
   }
 
   .ask-text {
-    margin: 0; max-width: 72ch; white-space: pre-wrap; overflow-wrap: anywhere; text-wrap: pretty;
+    margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; text-wrap: pretty;
     max-height: 9.5em; overflow: auto;
   }
-  .ask-note { margin: 0; font-size: 14px; color: var(--muted); }
+  .ask-note { margin: 0; font-size: var(--t-sm); color: var(--muted); }
 
   .opt-list {
     margin: 0; padding-left: 1.4em; display: grid; gap: var(--s1);
@@ -39,7 +39,7 @@
   .cmd {
     margin: 0; padding: 11px 14px; border-radius: var(--r-control);
     background: var(--surface-2); color: var(--fg); max-height: 12em; overflow: auto;
-    font: 500 13.5px/1.55 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere;
+    font: 500 var(--t-code)/1.55 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere;
     font-variant-ligatures: none;
   }
 
@@ -55,7 +55,7 @@
     display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; align-content: center; gap: 0 10px;
     min-height: 38px; padding: 6px 13px; text-align: left; overflow-wrap: anywhere;
     border: 1px solid var(--line-2); border-radius: var(--r-control); background: none; color: var(--fg);
-    font: 600 14.5px/1.4 var(--font-ui);
+    font: 600 var(--t-md)/1.4 var(--font-ui);
     transition: background-color 120ms ease;
 
     &:hover:not(:disabled) { background: var(--surface-3); }
@@ -80,7 +80,7 @@
   /* What Claude Code itself warns about, between the question and its choices. */
   .heads-up {
     display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px;
-    padding: 10px 12px; border-radius: var(--r-control); font-size: 14px;
+    padding: 10px 12px; border-radius: var(--r-control); font-size: var(--t-sm);
     background: color-mix(in oklab, var(--fail) 11%, transparent);
 
     & svg { color: var(--fail); margin-top: 1px; }
@@ -137,21 +137,21 @@
     & .pt-seg { display: inline-flex; gap: 4px; }
     & .pt-seg button {
       min-height: 31px; padding: 0 11px; border-radius: var(--r-control); border: 1px solid var(--line-2);
-      background: none; color: var(--fg); font: 600 14px var(--font-ui);
+      background: none; color: var(--fg); font: 600 var(--t-sm) var(--font-ui);
     }
     & .pt-seg button[aria-pressed="true"][data-answer="yes"] { border-color: var(--done); background: color-mix(in oklab, var(--done) 18%, transparent); }
     & .pt-seg button[aria-pressed="true"][data-answer="no"] { border-color: var(--fail); background: color-mix(in oklab, var(--fail) 16%, transparent); }
     & .pt-seg button[aria-pressed="true"][data-answer="later"] { border-color: var(--info); background: color-mix(in oklab, var(--info) 16%, transparent); }
     & .pt-note {
       min-width: 0; height: 31px; padding: 0 9px; border-radius: var(--r-control);
-      border: 1px solid var(--line-2); background: none; color: var(--fg); font: 400 14px var(--font-ui);
+      border: 1px solid var(--line-2); background: none; color: var(--fg); font: 400 var(--t-sm) var(--font-ui);
       &:focus { outline: 0; border-color: var(--accent); }
     }
   }
   .points-foot { display: flex; align-items: flex-end; gap: var(--s2); }
   .points-preview {
     flex: 1; margin: 0; padding: 7px 10px; border-radius: var(--r-control); max-height: 7.5em; overflow: auto;
-    background: var(--surface-2); color: var(--muted); font: 400 14px/1.5 var(--font-ui); white-space: pre-wrap;
+    background: var(--surface-2); color: var(--muted); font: 400 var(--t-sm)/1.5 var(--font-ui); white-space: pre-wrap;
   }
   @container (max-width: 640px) {
     .pt { grid-template-columns: 22px minmax(0, 1fr); }
@@ -165,11 +165,11 @@
     & img { width: 72px; height: 44px; object-fit: cover; border-radius: 4px; background: var(--term-bg); }
     & .shot-meta { display: grid; min-width: 0; font: 500 var(--t-xs) var(--font-ui); color: var(--muted); }
     & .shot-meta b { color: var(--fg); font-weight: 600; font-size: var(--t-sm); }
-    & .shot-meta code { font: 400 12px var(--font-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    & .shot-meta code { font: 400 var(--t-xs) var(--font-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   }
 
   .delivery {
-    font-size: 14px; color: var(--muted);
+    font-size: var(--t-sm); color: var(--muted);
     &.failed { color: var(--fail); font-weight: 600; }
   }
 }

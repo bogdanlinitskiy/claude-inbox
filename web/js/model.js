@@ -4,10 +4,11 @@ const needs = s => s.state.needsYou;
 const group = s => (needs(s) ? 'needs' : s.state.kind === 'working' ? 'working' : 'done');
 // The rail is these blocks, in this order. Blocked sessions are the reason the app exists, so they are always
 // the top of the list rather than wherever their ticket happens to sort; a pinned one too, until it is answered.
-const BLOCK = { needs: 'Needs you', pinned: 'Pinned', working: 'Working', done: 'Done' };
-const BLOCK_ORDER = ['needs', 'pinned', 'working', 'done'];
+// Idle has a block of its own, last: a session waiting for a new prompt has nothing done to show.
+const BLOCK = { needs: 'Needs you', pinned: 'Pinned', working: 'Working', done: 'Done', idle: 'Idle' };
+const BLOCK_ORDER = ['needs', 'pinned', 'working', 'done', 'idle'];
 // block is the rail block a row sits in. A session of a group sits in its group's block instead.
-const block = s => (needs(s) ? 'needs' : s.pinned ? 'pinned' : group(s));
+const block = s => (needs(s) ? 'needs' : s.pinned ? 'pinned' : s.state.kind === 'idle' ? 'idle' : group(s));
 
 // stateOf is how a session's state is named and coloured: its kind, or what a finished turn left for you.
 function stateOf(s) {
@@ -25,11 +26,19 @@ function summary(s) {
     case 'permission': return st.permission ? `${st.permission.tool}: ${st.permission.detail}` : 'Asks for permission';
     case 'trust': return 'Asks whether to trust this folder';
     case 'unknown': return 'Waiting on something the app does not recognize. Check the terminal.';
-    case 'working': return st.stalled ? STALLED_TEXT : st.activity || 'Working';
+    case 'working': return st.stalled ? STALLED_TEXT : st.activity || lastStep(st.last) || 'Working';
     case 'done': return (!st.failed && needs(s) && st.points[0].text) || st.lastMessage || 'Finished';
     case 'idle': return 'Waiting for a prompt';
     default: return 'Ended';
   }
+}
+
+// lastStep says the call a working session finished last, between two steps: "Last: wrote progress.md".
+function lastStep(call) {
+  if (!call) return '';
+  const [verb] = wordsOf(call.tool);
+  const detail = FILE_TOOLS.includes(call.tool) ? call.detail.split('/').at(-1) : call.detail.split('\n')[0];
+  return `Last: ${call.description || `${verb.charAt(0).toLowerCase()}${verb.slice(1)} ${detail}`}`;
 }
 
 const shown = s => !ticketFilter || (s.ticket || '') === ticketFilter;

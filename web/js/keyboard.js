@@ -17,8 +17,10 @@ document.addEventListener('keydown', e => {
 // Alt+letter acts from anywhere, the reply box and the terminal included, so it listens in the capture phase and
 // stops the key before the terminal sends it to Claude. By code, not key, so it works on other keyboard layouts.
 document.addEventListener('keydown', e => {
-  if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || overlay.open || commitDialog.open || quick.open || !/^Key[A-Z]$/.test(e.code)) return;
+  if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || commitDialog.open || quick.open || !/^Key[A-Z]$/.test(e.code)) return;
   const key = e.code.slice(3).toLowerCase();
+  // In the New session dialog only the screenshot key acts, on the first message.
+  if (overlay.open && key !== SCREENSHOT_KEY) return;
   if (!(key === SCREENSHOT_KEY ? attachShot() : actByKey(key))) return;
   e.preventDefault();
   e.stopPropagation();

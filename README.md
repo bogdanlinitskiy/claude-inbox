@@ -60,7 +60,7 @@ Open the link it prints. Other install paths, the Docker build and what `setup` 
 
 ## What you get
 
-- **An inbox** — Needs you, Working, Done; each row with its repository, state and how long it has been
+- **An inbox** — Needs you, Working, Done, Idle; each row with its repository, state and how long it has been
   in it. Sessions on one ticket sit together, and <kbd>Ctrl</kbd>+<kbd>K</kbd> searches everything.
 - **Answers in the app** — option buttons and free text for questions, Claude's own choices for permissions, a message box
   and Stop while Claude works.

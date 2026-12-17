@@ -38,13 +38,12 @@ function composer(s, field = '', controls = '') {
 }
 
 // A free-text answer to a question goes into a one-line field on Claude's screen, so it cannot take line breaks.
-// Stop comes before Send in the markup as it does on screen, so reading order and tab order agree.
-function sendForm(s, placeholder, withInterrupt, multiline = true) {
+function sendForm(s, placeholder, multiline = true) {
   // A screenshot's path goes on a line of its own, which a one-line answer field cannot take.
   const shot = multiline && pageConfig.screenshots;
-  const field = `${shot ? shotHtml(s) : ''}<label class="sr" for="reply-input">Reply to this session</label>
+  const field = `${shot ? shotHtml(shots.get(s.id)) : ''}<label class="sr" for="reply-input">Reply to this session</label>
     <textarea id="reply-input" rows="1" ${multiline ? '' : 'data-single-line'} placeholder="${esc(placeholder)}"></textarea>`;
-  const controls = `${shot ? `<button class="btn" type="button" data-act="screenshot" title="Attach the newest screenshot" aria-keyshortcuts="Alt+${SCREENSHOT_KEY.toUpperCase()}">Screenshot<kbd class="act-key" aria-hidden="true">Alt ${SCREENSHOT_KEY.toUpperCase()}</kbd></button>` : ''}${withInterrupt ? '<button class="btn" type="button" data-act="interrupt">Stop</button>' : ''}<button class="btn primary" type="submit">Send</button>`;
+  const controls = `${shot ? `<button class="btn quiet icon" type="button" data-act="screenshot" title="Attach the newest screenshot (Alt+${SCREENSHOT_KEY.toUpperCase()})" aria-label="Attach the newest screenshot" aria-keyshortcuts="Alt+${SCREENSHOT_KEY.toUpperCase()}">${icon('camera')}</button>` : ''}<button class="btn primary" type="submit">Send</button>`;
   return `<form class="send" id="send-form" autocomplete="off">${composer(s, field, controls)}</form>`;
 }
 
@@ -174,13 +173,13 @@ function replyHtml(s) {
           <p class="ask-note">No hook reported this; the app read it from the terminal. Pick an entry, or answer in the terminal.</p>`) + delivery + composer(s);
       }
       return ask(s, '', 'Claude is asking', q.header, `<p class="ask-text">${esc(q.question)}</p>${optionButtons(s, q.options)}`)
-        + delivery + sendForm(s, 'Or type your own answer', false, false);
+        + delivery + sendForm(s, 'Or type your own answer', false);
     }
     case 'permission': {
       const p = st.permission || {};
       return ask(s, '', permissionTitle(p), '',
         `${p.description ? `<p class="ask-text">${esc(p.description)}</p>` : ''}<pre class="cmd">${esc(p.detail)}</pre>${warningHtml(st)}${permissionOptions(s)}`)
-        + delivery + sendForm(s, 'Or deny and say what to do instead', false);
+        + delivery + sendForm(s, 'Or deny and say what to do instead');
     }
     case 'trust':
       return ask(s, '', 'Trust this folder?', '',
@@ -190,11 +189,11 @@ function replyHtml(s) {
       return ask(s, 'k-unknown', 'Check the terminal', '', `<p class="ask-text">The session waits on something the app does not recognize. Answer it in the terminal.</p>${OPEN_TERMINAL}`) + composer(s);
     case 'working':
       return (st.stalled ? ask(s, 'k-unknown', 'No activity', '', `<p class="ask-text">${esc(STALLED_TEXT)}</p>${OPEN_TERMINAL}`) : '')
-        + delivery + sendForm(s, 'Message Claude. It reads this after the current step', true);
+        + delivery + sendForm(s, 'Message Claude. It reads this after the current step');
     case 'done':
-      return failedHtml(s) + pointsHtml(s) + delivery + sendForm(s, needs(s) && !st.failed ? 'Or answer in your own words' : MESSAGE_HINT, false);
+      return failedHtml(s) + pointsHtml(s) + delivery + sendForm(s, needs(s) && !st.failed ? 'Or answer in your own words' : MESSAGE_HINT);
     case 'idle':
-      return delivery + sendForm(s, MESSAGE_HINT, false);
+      return delivery + sendForm(s, MESSAGE_HINT);
     default:
       return composer(s);
   }
@@ -333,20 +332,29 @@ function sendPoints(s) {
   if (text) sendMessage(s, text);
 }
 
-// shotHtml shows the newest screenshot attached to the next message, which carries it as its path.
-function shotHtml(s) {
-  const shot = shots.get(s.id);
+// shotHtml shows the newest screenshot attached to the next message, which carries it as its path. remove is the
+// attribute of its × button.
+function shotHtml(shot, remove = 'data-act="unshot"') {
   if (!shot) return '';
   return `<div class="shot"><img src="/api/screenshots/${encodeURIComponent(shot.name)}" alt="">
     <span class="shot-meta"><b>Screenshot · taken ${since(shot.takenAt)} ago</b><code>${esc(shot.name)}</code></span>
-    <button type="button" class="btn small" data-act="unshot" aria-label="Remove the screenshot">×</button></div>`;
+    <button type="button" class="btn small" ${remove} aria-label="Remove the screenshot">×</button></div>`;
 }
 
-// attachShot attaches the newest screenshot to the selected session's next message; false when there is nowhere
-// to attach it, so the key goes on to whatever else wants it.
+// attachShot attaches the newest screenshot to the next message: the first message while the New session dialog or
+// the start screen is open, else the selected session's. False when there is nowhere to attach it, so the key goes
+// on to whatever else wants it.
 function attachShot() {
+  if (!pageConfig.screenshots) return false;
+  if (overlay.open || $('#start-form')) {
+    api('GET', '/api/screenshots/latest').then(shot => {
+      startShot = shot;
+      drawStartShot();
+    }, err => toast('No screenshot attached', errorText(err)));
+    return true;
+  }
   const s = sessions.get(selectedId);
-  if (!s || !pageConfig.screenshots || !$('[data-act="screenshot"]')) return false;
+  if (!s || !$('[data-act="screenshot"]')) return false;
   api('GET', '/api/screenshots/latest').then(shot => {
     shots.set(s.id, shot);
     if (selectedId !== s.id) return;
@@ -363,9 +371,18 @@ function dropShot(s) {
   renderReply(s);
 }
 
-// withShot puts the attached screenshot's path after the text, so the session opens the file itself.
-function withShot(s, text) {
-  const shot = shots.get(s.id);
+// drawStartShot shows the first message's screenshot in the start screen and the dialog, and their camera buttons
+// only when screenshots are set up.
+function drawStartShot() {
+  const html = shotHtml(startShot, 'data-start="unshot"');
+  for (const box of document.querySelectorAll('#start-shot, #ns-shot')) if (box.innerHTML !== html) box.innerHTML = html;
+  document.querySelectorAll('[data-start="shot"]').forEach(b => { b.hidden = !pageConfig.screenshots; });
+}
+
+const withShot = (s, text) => withShotPath(shots.get(s.id), text);
+
+// withShotPath puts the attached screenshot's path after the text, so the session opens the file itself.
+function withShotPath(shot, text) {
   if (!shot) return text;
   return text.trim() ? `${text.trimEnd()}\n\nScreenshot: ${shot.path}` : `Screenshot: ${shot.path}`;
 }

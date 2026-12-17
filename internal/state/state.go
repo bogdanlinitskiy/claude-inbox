@@ -108,6 +108,14 @@ type Permission struct {
 	Description string `json:"description"`
 }
 
+// Call is one tool call: the tool, its most telling field (as Permission.Detail) and what it is for, in Claude's
+// words, when the tool takes a description (Bash does).
+type Call struct {
+	Tool        string `json:"tool"`
+	Detail      string `json:"detail"`
+	Description string `json:"description,omitempty"`
+}
+
 // Warning is what Claude Code itself warns about next to a prompt, read off the screen.
 type Warning struct {
 	Text  string   `json:"text"`
@@ -122,7 +130,11 @@ type Session struct {
 	PermissionMode  string
 	Activity        string
 	// Command is the Bash command that runs, when Activity is about one.
-	Command    string
+	Command string
+	// Description is what the running call is for, in Claude's words, when it gave one.
+	Description string
+	// Last is the call that finished last, while the session works on to the next: what it did between two steps.
+	Last       *Call
 	Questions  []Question
 	Permission *Permission
 	// Choices are the entries of the permission menu, numbered from 1, once they were read off the screen.
@@ -328,11 +340,16 @@ func applyHook(s Session, rec store.Record) Session {
 		}
 		return become(s, KindWorking)
 	case hookPostToolUse, hookPostToolUseFailure, hookPermissionDenied:
-		return become(s, KindWorking)
+		next := become(s, KindWorking)
+		next.Last = callOf(p)
+		return next
 	case hookPreToolUse:
 		next := become(s, KindWorking)
 		next.Activity = activityOf(p)
 		next.Command = commandOf(p)
+		if c := callOf(p); c != nil {
+			next.Description = c.Description
+		}
 		return next
 	case hookPermissionRequest:
 		return permissionRequest(s, p)
@@ -406,6 +423,16 @@ func activityOf(p payload) string {
 	return p.ToolName
 }
 
+// callOf is the call a tool hook reports; nil without one.
+func callOf(p payload) *Call {
+	var input map[string]any
+	if p.ToolName == "" || json.Unmarshal(p.ToolInput, &input) != nil {
+		return nil
+	}
+	description, _ := input["description"].(string)
+	return &Call{Tool: p.ToolName, Detail: detailOf(p.ToolName, input, p.ToolInput), Description: truncate(description)}
+}
+
 // commandOf is the command of a Bash call on one line; "" for any other tool.
 func commandOf(p payload) string {
 	var input struct {
@@ -441,7 +468,10 @@ func truncate(text string) string {
 func sameVisibleState(a, b Session) bool {
 	if a.Kind != b.Kind || a.Activity != b.Activity || a.LastMessage != b.LastMessage || a.Failed != b.Failed ||
 		a.PermissionMode != b.PermissionMode || a.ClaudeSessionID != b.ClaudeSessionID || a.FromScreen != b.FromScreen ||
-		a.Stalled != b.Stalled || a.Command != b.Command || a.Reviewed != b.Reviewed {
+		a.Stalled != b.Stalled || a.Command != b.Command || a.Description != b.Description || a.Reviewed != b.Reviewed {
+		return false
+	}
+	if (a.Last == nil) != (b.Last == nil) || (a.Last != nil && *a.Last != *b.Last) {
 		return false
 	}
 	if (a.Permission == nil) != (b.Permission == nil) || (a.Permission != nil && *a.Permission != *b.Permission) {

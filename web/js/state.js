@@ -6,9 +6,9 @@ const TOAST_MS = 6500;
 // A run action's output stays up long enough to read.
 const RUN_TOAST_MS = 15000;
 const RUN_TOAST_LINES = 8;
-// The bar renders this many primary actions at most before fitting them into two rows; the menu lists this many
-// matches at most. Both keep a config with thousands of actions cheap to draw.
-const MAX_CHIPS = 60;
+// The bar shows the primary actions you use most, this many, and the rest behind "+N more". The menu lists this many
+// matches at most, which keeps a config with thousands of actions cheap to draw.
+const SHOWN_CHIPS = 3;
 const MAX_MENU_ROWS = 200;
 const PRIMARY = 'primary';
 const SECONDARY = 'secondary';
@@ -105,6 +105,9 @@ let pageConfig = { ide: false, stripPrefix: '', embedOrigin: '', primaryActions:
 const pointAnswers = new Map();
 // The screenshot attached to a session's next message, by session id: {name, path, takenAt}.
 const shots = new Map();
+// The screenshot attached to the first message of a session not started yet, shared by the start screen and the
+// New session dialog as startDraft is.
+let startShot = null;
 // The action waiting for its second click, and the actions on their way, by actionKey.
 let armedAction = null;
 const runningActions = new Set();

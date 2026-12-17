@@ -24,7 +24,7 @@ so a typo shows up at once instead of being ignored.
 | `repo_groups` (file only) | Your own repository list for the start form, in place of the recent and other repositories. See [repositories.md](repositories.md). |
 | `primary_actions`, `secondary_actions` (file only) | Your own buttons for the selected session. See [actions.md](actions.md). |
 | `presets` (file only) | Kinds of session the start form fills in with one click. See [Presets](#presets). |
-| `screenshots` (file only) | The folder your screenshots go to, e.g. `~/Pictures/Screenshots`. The reply box then gets a Screenshot button that attaches the newest image to your next message. Empty (default) hides it. |
+| `screenshots` (file only) | The folder your screenshots go to, e.g. `~/Pictures/Screenshots`. The reply box then gets a camera button that attaches the newest image to your next message. Empty (default) hides it. |
 | `ide` / `--ide` | Command that opens a folder in your IDE, e.g. `code`. Empty (default) hides the button. |
 | `ticket_pattern` / `--ticket-pattern` | Go regexp that finds the ticket id in a git branch name; it names the session and groups its rows in the list. Default `[A-Z][A-Z0-9]+-\d+` (Jira style); empty finds none. |
 | `strip_prefix` / `--strip-prefix` | Prefix left out of repository names in the list and in tmux session names, e.g. `acme-` turns `acme-wallet` into `wallet`. |

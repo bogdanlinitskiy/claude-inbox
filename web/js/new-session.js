@@ -25,6 +25,7 @@ async function openModal() {
   // behind it, and css/overlay.css animates it in and out with @starting-style.
   overlay.showModal();
   $('#ns-error').hidden = true;
+  drawStartShot();
   if (!repoList) {
     $('#ns-repos').innerHTML = '<p class="hint pick-none">Loading…</p>';
     try {
@@ -228,6 +229,16 @@ $('#ns-chips').addEventListener('click', e => {
 });
 $('#ns-cancel').addEventListener('click', closeModal);
 overlay.addEventListener('click', e => { if (e.target === overlay) closeModal(); });
+overlay.addEventListener('click', e => {
+  const b = e.target.closest('[data-start="shot"], [data-start="unshot"]');
+  if (!b) return;
+  if (b.dataset.start === 'shot') {
+    attachShot();
+    return;
+  }
+  startShot = null;
+  drawStartShot();
+});
 
 $('#new-form').addEventListener('submit', async e => {
   e.preventDefault();
@@ -236,7 +247,7 @@ $('#new-form').addEventListener('submit', async e => {
   const common = {
     ticket: $('#ns-ticket').value.trim(),
     title: $('#ns-title').value.trim(),
-    prompt: $('#ns-prompt').value.trim(),
+    prompt: withShotPath(startShot, $('#ns-prompt').value.trim()),
     model: $('#ns-model').value,
     effort: $('#ns-effort').value,
     worktree: $('#ns-worktree').checked,
@@ -261,6 +272,8 @@ $('#new-form').addEventListener('submit', async e => {
     picked.clear();
     chosen = '';
     startDraft = '';
+    startShot = null;
+    drawStartShot();
     setMode(multi);
     for (const info of started) apply({ session: info, live: false });
     select(started[0].id);

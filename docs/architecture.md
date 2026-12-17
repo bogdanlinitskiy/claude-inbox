@@ -117,8 +117,9 @@ only the error counts: its questions are its coordinator's.
 | any hook event with a non-empty `agent_id` | unchanged |
 | `SessionStart` | Idle |
 | `UserPromptSubmit` while Working | unchanged: the prompt is queued, and the tool that runs goes on |
-| `UserPromptSubmit` otherwise, `PostToolUse`, `PostToolUseFailure`, `PermissionDenied` | Working |
-| `PreToolUse` | Working; activity = tool name plus its `description` or `command`; `command` = the command of a Bash call |
+| `UserPromptSubmit` otherwise | Working |
+| `PostToolUse`, `PostToolUseFailure`, `PermissionDenied` | Working; `last` = the call, `{tool, detail, description}`, which the row shows between two steps |
+| `PreToolUse` | Working; activity = tool name plus its `description` or `command`; `command` = the command of a Bash call; `description` = its `description` |
 | `PermissionRequest`, `tool_name` = `AskUserQuestion` | Question; questions with options and `multiSelect` |
 | `PermissionRequest`, any other tool | Permission; tool, command, description |
 | `PermissionRequest` whose `tool_input` does not parse | Unknown |
@@ -374,9 +375,9 @@ the folder is no repository.
 
 ### Actions and frames
 
-Actions: the primary chips render inside the composer, along the bottom of the reply box and beside its Send and
-Stop buttons (at most 60 drawn); `fitBar` keeps the ones of the first two rows, measured from the bar's own
-top, behind a "+N more" chip. A state with nothing to type into shows the same row on its own (`.composer.bare`). The menu (`#act-menu`, fixed, outside the
+Actions: the primary chips render inside the composer, along the bottom of the reply box and beside its Send
+button: the three sent most often (`shownChips`, counted per label in `localStorage`), the rest behind a "+N more"
+chip; `fitBar` still keeps them to two rows, measured from the bar's own top, on a narrow pane. A state with nothing to type into shows the same row on its own (`.composer.bare`). The menu (`#act-menu`, fixed, outside the
 detail so redraws leave it alone) draws its search box once and redraws only its rows, at most 200, so typing keeps
 the caret. An action greys out with the reason when the session cannot take it (a `send` while a question waits, a
 `run` while Claude works); the server checks again. A `confirm` action arms on the first click, like Close.

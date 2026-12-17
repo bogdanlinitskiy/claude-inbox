@@ -30,8 +30,9 @@ function fmt(ms) {
   const m = Math.floor(s / 60);
   if (m < 60) return `${m}m`;
   const h = Math.floor(m / 60);
-  if (h < 24) return `${h}h ${m % 60}m`;
-  return `${Math.floor(h / 24)}d ${h % 24}h`;
+  // One unit past an hour: the minutes of a session that has waited half a day say nothing.
+  if (h < 24) return `${h}h`;
+  return `${Math.floor(h / 24)}d`;
 }
 
 const since = s => `<span data-since="${parseTime(s)}">${fmt(Date.now() - parseTime(s))}</span>`;

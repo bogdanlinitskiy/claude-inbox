@@ -21,11 +21,12 @@
   /* Radius by role: a control is not a panel. */
   --r-control: 7px; --r-panel: 10px; --r-pill: 999px;
 
-  /* The measure of the conversation, the request and the message box, which share one column. */
-  --column: 960px;
+  /* The measure of the conversation, the request and the message box, which share one column: Claude's prose wraps
+     at its edge too, so your message, the answer and the box end on one line. */
+  --column: 800px;
 
-  /* Type. Mono is only for code: commands, paths and patches. */
-  --t-xs: 12.5px; --t-sm: 13.5px; --t-md: 15px; --t-lg: 16px; --t-xl: 19px;
+  /* Type. Mono is only for code: commands, paths and patches, at --t-code; it reads larger than the UI font. */
+  --t-xs: 12.5px; --t-sm: 13.5px; --t-md: 15px; --t-lg: 16px; --t-xl: 19px; --t-code: 13px;
   --font-ui: "Plus Jakarta Sans", system-ui, "Ubuntu", sans-serif;
   --font-mono: "JetBrains Mono", "DejaVu Sans Mono", ui-monospace, monospace;
 
@@ -49,11 +50,12 @@
   --done: light-dark(oklch(43% 0.11 152), oklch(78% 0.13 155));
   --fail: light-dark(oklch(48% 0.18 25),  oklch(75% 0.14 25));
   --info: light-dark(oklch(45% 0.1 215),  oklch(80% 0.09 205));
-  /* The tints under a row that waits on you or failed, and the same for the row that is open. */
-  --wait-tint:   light-dark(oklch(80% 0.15 85 / 20%), oklch(81% 0.13 78 / 10%));
-  --wait-tint-2: light-dark(oklch(80% 0.15 85 / 42%), oklch(81% 0.13 78 / 22%));
-  --fail-tint:   light-dark(oklch(70% 0.18 22 / 13%), oklch(75% 0.14 25 / 11%));
-  --fail-tint-2: light-dark(oklch(70% 0.18 22 / 28%), oklch(75% 0.14 25 / 24%));
+  /* The tints under a row that waits on you or failed, and the same for the row that is open. The dark ones stay
+     faint, so the row's label in --wait or --fail keeps 4.5:1 on them; the open row adds a ring (rail.css). */
+  --wait-tint:   light-dark(oklch(80% 0.15 85 / 20%), oklch(81% 0.13 78 / 7%));
+  --wait-tint-2: light-dark(oklch(80% 0.15 85 / 42%), oklch(81% 0.13 78 / 12%));
+  --fail-tint:   light-dark(oklch(70% 0.18 22 / 13%), oklch(75% 0.14 25 / 6%));
+  --fail-tint-2: light-dark(oklch(70% 0.18 22 / 28%), oklch(75% 0.14 25 / 10%));
 
   --accent:     var(--fg);
   --accent-ink: var(--bg);
