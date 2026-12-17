@@ -331,6 +331,10 @@ controlling terminal (`pty.Start` does this); otherwise tmux never sees the resi
 socket URL too, because a resize sent while the tmux client starts can be lost. Closing the socket kills the attach
 process, which only detaches; the session keeps running.
 
+The tmux window takes the size of the client used last, so a small Terminal tab shrinks the session's own screen. The
+tab therefore keeps at least half of the session's height and the request under it scrolls: a menu cut off by
+Claude Code ("↑ 17 more lines") cannot be read, and the app then refuses to answer it.
+
 ## Diff
 
 Base: `git symbolic-ref --short refs/remotes/origin/HEAD`, else the first of `origin/master`, `master`,
