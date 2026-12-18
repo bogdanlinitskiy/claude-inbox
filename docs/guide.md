@@ -161,7 +161,7 @@ session in a new git worktree — an existing branch is checked out as it is, a 
 branch, and the worktree goes in a folder next to the repository ending in `-worktrees`, where it stays after the
 session closes. **Model** starts it on Fable, Opus or Sonnet (`claude --model`) and **Effort** at low to max
 (`claude --effort`); Default keeps Claude's own default. Both apply to that session only, and in a group to every
-session in it.
+session in it, except that **Coordinator's model** can start the coordinator on another model.
 
 ![Starting a session from New session; its row appears and turns Working](media/start.gif)
 
@@ -186,8 +186,8 @@ Every session of the group is told, in its system prompt, which other sessions a
 and how to message them. With **Let the sessions read each other's folders** each one can also read the others'
 folders (`claude --add-dir`), so a session can check another repository's side of a contract without asking.
 
-With **Add a coordinator**, one more session starts in the folder that holds the repositories. Only it gets the
-first message: it splits the task, sends each session its part, answers their questions, collects their reports
+With **Add a coordinator**, one more session starts in the folder that holds the repositories, or in the one picked
+in **Coordinator's folder**. Only it gets the first message: it splits the task, sends each session its part, answers their questions, collects their reports
 and writes you one summary. Without a coordinator, every session gets the first message, and they tell each other
 when a change affects another one.
 

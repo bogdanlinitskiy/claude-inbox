@@ -82,6 +82,9 @@ function renderPicker() {
   $('#ns-repos').innerHTML = html || `<p class="hint pick-none">${q ? `No repository matches “${esc(q)}”.` : 'No repositories yet: run claude in one, or set roots in the config.'}</p>`;
   const names = new Map(repos.map(r => [r.dir, r.name]));
   $('#ns-chips').innerHTML = !multi ? '' : [...picked].map(([dir, n]) => `<span class="chip">${esc(names.get(dir) || dir)}${n > 1 ? `<b>×${n}</b>` : ''}<button type="button" data-unpick="${esc(dir)}" aria-label="Remove ${esc(names.get(dir) || dir)}">×</button></span>`).join('');
+  const coordDir = $('#ns-coord-dir'), keep = coordDir.value;
+  coordDir.innerHTML = '<option value="">Holds the repositories</option>' + [...new Set(repoList.map(r => r.dir))].map(d => `<option value="${esc(d)}">${esc(repoList.find(r => r.dir === d).name)}</option>`).join('');
+  coordDir.value = keep;
   $('#ns-picked').textContent = multi ? `${picked.size} of ${repos.length}` : names.get(chosen) || '';
 }
 
@@ -97,6 +100,7 @@ function renderSubmit() {
   coordinator.disabled = shared;
   worktree.disabled = shared;
   $('#ns-coordinator-why').hidden = !shared;
+  $('#ns-coord-opts').hidden = !coordinator.checked;
   $('#ns-worktree-why').hidden = !shared;
   const n = [...picked.values()].reduce((sum, c) => sum + c, 0) + (coordinator.checked ? 1 : 0);
   $('#ns-submit').textContent = multi ? `Start ${n} session${n === 1 ? '' : 's'}` : 'Start session';
@@ -260,7 +264,7 @@ $('#new-form').addEventListener('submit', async e => {
     if (multi) {
       if (!picked.size) throw new Error('Pick at least one repository.');
       started = await api('POST', '/api/groups', {
-        ...common, dirs: [...picked.keys()], counts: Object.fromEntries(picked), coordinator: $('#ns-coordinator').checked, shareDirs: $('#ns-share').checked,
+        ...common, dirs: [...picked.keys()], counts: Object.fromEntries(picked), coordinator: $('#ns-coordinator').checked, coordinatorModel: $('#ns-coord-model').value, coordinatorDir: $('#ns-coord-dir').value, shareDirs: $('#ns-share').checked,
       });
     } else {
       if (!chosen) throw new Error('Pick a repository.');

@@ -180,7 +180,7 @@ Errors are `{message, code}`.
 | `GET /` | The page. |
 | `GET /api/sessions` | All sessions with their state. |
 | `POST /api/sessions` | Start a session: `{dir, ticket, title, prompt, worktree, branch}`. |
-| `POST /api/groups` | Start a group: `{dirs, counts, ticket, tickets, title, prompt, workerPrompt, worktree, branch, coordinator, shareDirs}`; answers the started sessions. |
+| `POST /api/groups` | Start a group: `{dirs, counts, ticket, tickets, title, prompt, workerPrompt, worktree, branch, coordinator, coordinatorModel, coordinatorDir, shareDirs}`; answers the started sessions. |
 | `GET /api/group/{id}/messages` | The messages the group's sessions sent each other, oldest first. |
 | `GET /api/session/{id}` | One session. |
 | `PATCH /api/session/{id}` | Rename: `{title}`; an empty title shows the folder name again. |
@@ -245,6 +245,7 @@ in a folder would all share one branch.
    branch starts nothing.
 2. With `coordinator`, one more session runs in the deepest folder that holds all the repositories, named
    `<ticket>-coordinator`; with `tickets` or several sessions in one folder, it runs in that folder, next to the workers.
+   `coordinatorDir`, one of the listed repositories, puts it there instead.
 3. Every tmux name is reserved before any session starts, so each session's system prompt can name all of them.
 4. Each session runs `claude … [--add-dir <the other members' folders>] --append-system-prompt <the group> [<prompt>]`.
    The system prompt lists the members (name, role, repository, folder), says how to message one, and gives the

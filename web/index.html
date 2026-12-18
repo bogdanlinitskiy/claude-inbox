@@ -147,6 +147,10 @@
         </div>
         <div class="box" id="ns-group-opts" hidden>
           <label class="check"><input type="checkbox" id="ns-coordinator" checked><span>Add a coordinator<small>One more session, in the folder that holds the repositories. It gets the first message, hands out the work and collects the reports.</small><small class="why" id="ns-coordinator-why" hidden>Needed while a repository has more than one session: it splits the work between them.</small></span></label>
+          <div class="ns-pair" id="ns-coord-opts">
+            <div class="field"><label for="ns-coord-model">Coordinator's model</label><select id="ns-coord-model"><option value="">Same as the others</option><option value="fable">Fable</option><option value="opus">Opus</option><option value="sonnet">Sonnet</option></select></div>
+            <div class="field"><label for="ns-coord-dir">Coordinator's folder</label><select id="ns-coord-dir"><option value="">Holds the repositories</option></select></div>
+          </div>
           <label class="check"><input type="checkbox" id="ns-share" checked><span>Let the sessions read each other's folders</span></label>
         </div>
         <div class="field"><label for="ns-prompt" id="ns-prompt-label">First message</label><div id="ns-shot"></div>
