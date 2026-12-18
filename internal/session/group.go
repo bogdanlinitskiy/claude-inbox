@@ -62,6 +62,10 @@ type StartGroupRequest struct {
 	Branch   string `json:"branch"`
 	// Coordinator adds a session in the folder that holds the repositories; it gets Prompt instead of the others.
 	Coordinator bool `json:"coordinator"`
+	// CoordinatorModel, one of Models, is the coordinator's model instead of Model; empty keeps Model.
+	CoordinatorModel string `json:"coordinatorModel"`
+	// CoordinatorDir, one of Repos, is the coordinator's folder; empty keeps the folder that holds the repositories.
+	CoordinatorDir string `json:"coordinatorDir"`
 	// ShareDirs lets every session read the folders of the others.
 	ShareDirs bool `json:"shareDirs"`
 }
@@ -77,6 +81,9 @@ type member struct {
 // starts nothing; a session that then fails to start leaves the others running, and its error is returned.
 func (m *Manager) StartGroup(ctx context.Context, req StartGroupRequest) ([]Info, error) {
 	if err := checkLaunch(req.Model, req.Effort); err != nil {
+		return nil, err
+	}
+	if err := checkLaunch(req.CoordinatorModel, ""); err != nil {
 		return nil, err
 	}
 	dirs := slices.Compact(slices.Sorted(slices.Values(req.Dirs)))
@@ -107,6 +114,13 @@ func (m *Manager) StartGroup(ctx context.Context, req StartGroupRequest) ([]Info
 			// The workers share the folder, so the coordinator runs there too, with its CLAUDE.md and skills.
 			dir = repoDirs[0]
 		}
+		if req.CoordinatorDir != "" {
+			repo, err := m.repoAt(req.CoordinatorDir)
+			if err != nil {
+				return nil, err
+			}
+			dir = repo.Dir
+		}
 		coordinator := member{
 			meta:   store.Meta{Title: strings.TrimSpace(req.Title), Repo: filepath.Base(dir), Dir: dir, Group: groupID, Role: RoleCoordinator},
 			branch: m.branchOf(ctx, store.Meta{Dir: dir}),
@@ -134,7 +148,11 @@ func (m *Manager) StartGroup(ctx context.Context, req StartGroupRequest) ([]Info
 	infos := make([]Info, 0, len(members))
 	var errs []error
 	for _, mb := range members {
-		info, err := m.run(ctx, mb.meta, mb.branch, m.groupCommand(mb, members, req.ShareDirs, req.Model, req.Effort))
+		model := req.Model
+		if mb.meta.Role == RoleCoordinator && req.CoordinatorModel != "" {
+			model = req.CoordinatorModel
+		}
+		info, err := m.run(ctx, mb.meta, mb.branch, m.groupCommand(mb, members, req.ShareDirs, model, req.Effort))
 		if err != nil {
 			errs = append(errs, fmt.Errorf("start %s: %w", mb.meta.TmuxName, err))
 			continue

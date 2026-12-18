@@ -47,7 +47,7 @@ func TestStartGroupWithCoordinator(t *testing.T) {
 
 	infos, err := f.m.StartGroup(context.Background(), StartGroupRequest{
 		Dirs: []string{wallet, f.repo}, Ticket: "PROJ-7", Title: "Device id", Prompt: prompt,
-		Worktree: true, Branch: branch, Coordinator: true, ShareDirs: true,
+		Worktree: true, Branch: branch, Coordinator: true, ShareDirs: true, Model: "sonnet", CoordinatorModel: "opus",
 	})
 
 	require.NoError(t, err)
@@ -73,6 +73,7 @@ func TestStartGroupWithCoordinator(t *testing.T) {
 	require.Len(t, f.tmux.started, 3)
 	coordCmd := f.tmux.started[0].Command
 	assert.Equal(t, []string{contactDir, walletDir}, flagValues(coordCmd, addDirFlag))
+	assert.Equal(t, []string{"opus"}, flagValues(coordCmd, modelFlag), "the coordinator runs on its own model")
 	assert.Equal(t, prompt, coordCmd[len(coordCmd)-1], "only the coordinator gets the task")
 	roster := coordCmd[slices.Index(coordCmd, systemPromptFlag)+1]
 	assert.Equal(t, "PROJ-7-coordinator", coordinator.TmuxName)
@@ -82,6 +83,7 @@ func TestStartGroupWithCoordinator(t *testing.T) {
 
 	contactCmd := f.tmux.started[1].Command
 	assert.Equal(t, []string{root, walletDir}, flagValues(contactCmd, addDirFlag))
+	assert.Equal(t, []string{"sonnet"}, flagValues(contactCmd, modelFlag), "workers run on the group's model")
 	assert.Equal(t, systemPromptFlag, contactCmd[len(contactCmd)-2], "a worker gets no first prompt")
 	assert.Contains(t, contactCmd[len(contactCmd)-1], "Wait for your part from "+coordinator.TmuxName)
 }
@@ -101,6 +103,20 @@ func TestStartGroupWithoutCoordinator(t *testing.T) {
 		assert.Equal(t, prompt, started.Command[len(started.Command)-1], "without a coordinator every session gets the task")
 		assert.Contains(t, started.Command[slices.Index(started.Command, systemPromptFlag)+1], "There is no coordinator")
 	}
+}
+
+func TestStartGroupCoordinatorInChosenFolder(t *testing.T) {
+	f := newFixture(t)
+	home := f.secondRepo(t)
+
+	infos, err := f.m.StartGroup(context.Background(), StartGroupRequest{
+		Dirs: []string{f.repo}, Ticket: "PROJ-5", Coordinator: true, CoordinatorDir: home + "/",
+	})
+
+	require.NoError(t, err)
+	require.Len(t, infos, 2)
+	assert.Equal(t, home, infos[0].Dir, "the coordinator runs in the folder picked for it")
+	assert.Equal(t, f.repo, infos[1].Dir)
 }
 
 func TestStartGroupWithTicketsInOneFolder(t *testing.T) {
@@ -188,6 +204,10 @@ func TestStartGroupRefusals(t *testing.T) {
 
 	_, err = f.m.StartGroup(ctx, StartGroupRequest{Dirs: []string{f.repo}, Model: "gpt"})
 	require.ErrorIs(t, err, ErrBadModel)
+	_, err = f.m.StartGroup(ctx, StartGroupRequest{Dirs: []string{f.repo}, Coordinator: true, CoordinatorModel: "gpt"})
+	require.ErrorIs(t, err, ErrBadModel)
+	_, err = f.m.StartGroup(ctx, StartGroupRequest{Dirs: []string{f.repo}, Coordinator: true, CoordinatorDir: "/nowhere"})
+	require.ErrorIs(t, err, ErrInvalidRepo)
 
 	_, err = f.m.StartGroup(ctx, StartGroupRequest{Dirs: []string{f.repo}, Effort: "ultra"})
 	require.ErrorIs(t, err, ErrBadEffort)
