@@ -87,7 +87,7 @@ With `screenshots` set ([configuration.md](configuration.md)), the camera button
 attaches the newest image of that folder to your next message; the message carries its path, so the session opens
 the file itself. The first message of a new session takes one the same way, in New session and on the start screen.
 
-Your own buttons, the three you use most, sit under the reply box and in **Actions** of the session menu, see [actions.md](actions.md). While a session
+Your own buttons, the five you use most, sit under the reply box and in **Actions** of the session menu, see [actions.md](actions.md). While a session
 waits on a choice, the ones under the reply box step aside.
 
 Answers are typed into the session's tmux pane, so Claude sees exactly what it would see from the keyboard.
@@ -112,6 +112,8 @@ A session opens on Terminal; one outside tmux has none, and opens on Conversatio
 - **Conversation** — what you and Claude said, as text, read from Claude Code's own transcript and kept up to date. The
   commands and file reads between two messages are folded into one line; click it to see each with its output. The
   command running now says what it is for, and opens to the command. A very long conversation shows its last part.
+  Point at a line of Claude's reply (a paragraph, a list item or a table row) and a quote button appears beside it;
+  it adds `> that line` to the message box under what you already typed, so you can answer right below it.
 - **Changes** — `git diff` against the merge base with the repository's default branch, including uncommitted and
   untracked files. Its buttons:
   - **Commit N files** — asks for a message (it starts with the branch name) and commits exactly the files that are

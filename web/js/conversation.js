@@ -82,6 +82,8 @@ function threadParts(s) {
   const note = text => `<p class="said-note">${esc(text)}</p>`;
   if (error) return [note(error)];
   if (!entries && thread.id) return [note('Loading the conversation…')];
+  // A past conversation has no message box to quote into. Only the last reply's buttons take a turn in the tab order.
+  const lastReply = entries?.findLastIndex(e => e.kind === 'claude');
   const parts = cut ? [note('The start of this conversation is left out.')] : [];
   let run = [];
   const flush = () => {
@@ -98,7 +100,7 @@ function threadParts(s) {
     if (e.kind === 'error' && s?.state.failed && !s.state.reviewed && i === entries.length - 1) return;
     flush();
     if (e.kind === 'user') parts.push(`<div class="said-user"><span class="sr">You: </span>${esc(e.text)}</div>`);
-    else if (e.kind === 'claude') parts.push(`<div class="prose"><span class="sr">Claude: </span>${markdown(e.text)}</div>`);
+    else if (e.kind === 'claude') parts.push(`<div class="prose"><span class="sr">Claude: </span>${markdown(e.text, !s ? null : i === lastReply ? '' : ' tabindex="-1"')}</div>`);
     else if (e.kind === 'error') parts.push(`<p class="said-error">${esc(e.text)}</p>`);
     else parts.push(note(e.text));
   });

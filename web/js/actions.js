@@ -19,12 +19,13 @@ function actionBlocked(s, a) {
   return ['idle', 'done', 'working'].includes(s.state.kind) ? '' : 'Answer the question first: a message would land in it.';
 }
 
-// The primary actions used most, by how often each label was sent from this browser; config order breaks a tie and
-// keeps their order on the bar, so a chip does not jump while you reach for it.
+// The primary actions on the bar: the pinned ones first, then those used most, by how often each label was sent from
+// this browser; config order breaks a tie and keeps their order on the bar, so a chip does not jump while you reach
+// for it.
 function shownChips() {
   const uses = readSetting('actionUses', {});
   const list = pageConfig.primaryActions;
-  const top = list.map((a, i) => i).sort((x, y) => (uses[list[y].label] || 0) - (uses[list[x].label] || 0) || x - y);
+  const top = list.map((a, i) => i).sort((x, y) => !!list[y].pin - !!list[x].pin || (uses[list[y].label] || 0) - (uses[list[x].label] || 0) || x - y);
   return top.slice(0, SHOWN_CHIPS).sort((x, y) => x - y);
 }
 
@@ -43,7 +44,9 @@ function actionBarHtml(s) {
     const why = actionBlocked(s, a);
     const running = runningActions.has(key);
     const label = running ? `${a.label}…` : armedAction === key ? `Click again: ${a.label}` : a.label;
-    return `<button type="button" class="chip${armedAction === key ? ' armed' : ''}" data-action="${i}" title="${esc(why || a.text)}"${a.key ? ` aria-keyshortcuts="Alt+${esc(a.key.toUpperCase())}"` : ''}${why || running ? ' disabled' : ''}>${glyph(a)}${esc(label)}${keyHint(a)}</button>`;
+    // The Alt key lives in the tooltip and the menu, not on the chip: on the chip it cost a sixth of the bar.
+    const tip = why || (a.key ? `${a.text}  (Alt+${a.key.toUpperCase()})` : a.text);
+    return `<button type="button" class="chip${armedAction === key ? ' armed' : ''}" data-action="${i}" title="${esc(tip)}"${a.key ? ` aria-keyshortcuts="Alt+${esc(a.key.toUpperCase())}"` : ''}${why || running ? ' disabled' : ''}>${glyph(a)}${esc(label)}</button>`;
   }).join('');
   // The bar sits along the bottom of the composer, so its place says what it is; only a screen reader, which
   // has no place to read, needs the name.
@@ -64,7 +67,8 @@ function fitBar() {
   const top = el => Math.round(el.getBoundingClientRect().top - bar.getBoundingClientRect().top);
   const tops = [...new Set(chips.map(top))].sort((a, b) => a - b);
   if (tops.length <= 2 && chips.length === total) return;
-  const lastRow = tops[1] ?? tops[0];
+  // Chips on one row leave the second row to "+N more", rather than giving up a chip to keep it beside them.
+  const lastRow = tops[1] ?? Infinity;
   let shown = chips.filter(c => top(c) <= lastRow).length;
   chips.forEach((c, i) => { c.hidden = i >= shown; });
   more.hidden = false;

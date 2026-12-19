@@ -8,7 +8,7 @@ const RUN_TOAST_MS = 15000;
 const RUN_TOAST_LINES = 8;
 // The bar shows the primary actions you use most, this many, and the rest behind "+N more". The menu lists this many
 // matches at most, which keeps a config with thousands of actions cheap to draw.
-const SHOWN_CHIPS = 3;
+const SHOWN_CHIPS = 5;
 const MAX_MENU_ROWS = 200;
 const PRIMARY = 'primary';
 const SECONDARY = 'secondary';

@@ -7,8 +7,8 @@ runs a shell command in its folder and shows you the output.
 
 They live in `~/.config/claude-inbox/config.json`, in two lists:
 
-- `primary_actions` become the row of actions along the bottom of the reply box: the three you send most often
-  (counted in this browser; the order of the list breaks a tie), and the rest behind a "+N more" chip that opens
+- `primary_actions` become the row of actions along the bottom of the reply box: the five you send most often
+  (counted in this browser; the order of the list breaks a tie; a pinned one is always among them), and the rest behind a "+N more" chip that opens
   them all in a searchable list. Their <kbd>Alt</kbd> keys work for the ones behind it too. Each one leads with where it acts: `>` types at
   Claude's prompt, `$` runs a shell command in the session's folder.
 - `secondary_actions` fill **Actions** of the session menu (or press <kbd>.</kbd>), which opens with its
@@ -66,6 +66,16 @@ menu with <kbd>Alt</kbd>+<kbd>E</kbd> and <kbd>Alt</kbd>+<kbd>F</kbd>), so leave
 
 ```json
 {"label": "Next?", "send": "What is the next step?", "key": "n"}
+```
+
+## Pinning an action to the bar
+
+`"pin": true` on a primary action keeps it on the bar whatever its use count: pinned actions take the bar's slots
+first, in list order (more pins than slots, the later ones go behind "+N more"), and the others fill what is left
+by use. The bar still shows them in list order.
+
+```json
+{"label": "What?", "send": "Say it again in plain words.", "key": "w", "pin": true}
 ```
 
 A malformed entry stops `serve` with the name of the entry.

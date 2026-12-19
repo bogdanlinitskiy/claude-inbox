@@ -24,6 +24,31 @@ function renderReply(s) {
   }
 }
 
+// quoteLine puts the line a quote button belongs to into the message box as `> line`, after what is already there, and
+// leaves the caret on the empty line under it for the answer. A nested list's items are lines of their own.
+function quoteLine(button) {
+  const input = $('#reply-input');
+  if (!input || input.hasAttribute('data-single-line')) {
+    toast('Nothing to quote into', 'This session has no message box that takes several lines right now.');
+    return;
+  }
+  const line = button.closest('p, li, tr');
+  const text = line.tagName === 'TR'
+    ? [...line.cells].map(c => c.textContent.trim()).join(' | ')
+    : (() => {
+      const copy = line.cloneNode(true);
+      copy.querySelectorAll('ul, ol, button').forEach(n => n.remove());
+      copy.querySelectorAll('br').forEach(n => n.replaceWith(' '));
+      return copy.textContent.replace(/\s+/g, ' ').trim();
+    })();
+  const before = input.value;
+  input.value = `${before}${before && !before.endsWith('\n') ? '\n' : ''}> ${text}\n`;
+  drafts.set(selectedId, input.value);
+  input.focus();
+  input.setSelectionRange(input.value.length, input.value.length);
+  input.scrollTop = input.scrollHeight;
+}
+
 // deciding: the session waits on a choice. The actions would only type into it, so they step aside until then.
 const deciding = s => ['trust', 'question', 'permission'].includes(s.state.kind);
 

@@ -746,16 +746,16 @@ func TestPageConfig(t *testing.T) {
 	assert.JSONEq(t, `{"ide":false,"pr":false,"stripPrefix":"acme-","embedOrigin":"http://127.0.0.1:9000","primaryActions":[],"secondaryActions":[],"presets":[],"screenshots":false}`, withoutIDE.Body.String())
 }
 
-func TestPageConfigPresetsKeysAndScreenshots(t *testing.T) {
+func TestPageConfigPresetsKeysPinsAndScreenshots(t *testing.T) {
 	f := newFixture()
-	f.srv.cfg.PrimaryActions = []action.Action{{Label: "Merged", Send: "{input} is merged", Input: "Pull request", Key: "m", Suggest: action.SuggestPullRequests}}
+	f.srv.cfg.PrimaryActions = []action.Action{{Label: "Merged", Send: "{input} is merged", Input: "Pull request", Key: "m", Pin: true, Suggest: action.SuggestPullRequests}}
 	f.srv.cfg.Presets = []action.Preset{{Label: "Review", Title: "{ticket}: review", Prompt: "/review {ticket}", Repo: "contact"}}
 	f.srv.cfg.Screenshots = "/home/user/Pictures"
 
 	w := f.do(request(http.MethodGet, "/api/config", ""))
 
 	assert.JSONEq(t, `{"ide":true,"pr":true,"stripPrefix":"","embedOrigin":"","secondaryActions":[],"screenshots":true,
-		"primaryActions":[{"label":"Merged","kind":"send","text":"{input} is merged","input":"Pull request","key":"m","suggest":"pull_requests"}],
+		"primaryActions":[{"label":"Merged","kind":"send","text":"{input} is merged","input":"Pull request","key":"m","pin":true,"suggest":"pull_requests"}],
 		"presets":[{"label":"Review","title":"{ticket}: review","prompt":"/review {ticket}","repo":"contact"}]}`, w.Body.String())
 }
 

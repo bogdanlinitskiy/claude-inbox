@@ -22,7 +22,7 @@ function inline(text) {
 }
 
 // listHtml draws the list items of lines, an indented one as a list inside the item before it.
-function listHtml(items) {
+function listHtml(items, quote) {
   const base = items[0].indent;
   const tag = items[0].n === undefined ? 'ul' : 'ol';
   const start = tag === 'ol' && items[0].n !== '1' ? ` start="${Number(items[0].n)}"` : '';
@@ -30,7 +30,7 @@ function listHtml(items) {
   for (let i = 0; i < items.length;) {
     let end = i + 1;
     while (end < items.length && items[end].indent > base) end++;
-    html += `<li>${inline(items[i].text)}${end > i + 1 ? listHtml(items.slice(i + 1, end)) : ''}</li>`;
+    html += `<li>${quoteButton(quote)}${inline(items[i].text)}${end > i + 1 ? listHtml(items.slice(i + 1, end), quote) : ''}</li>`;
     i = end;
   }
   return `<${tag}${start}>${html}</${tag}>`;
@@ -38,12 +38,23 @@ function listHtml(items) {
 
 const cells = row => row.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map(c => c.trim().replace(/\\\|/g, '|'));
 
-function tableHtml(rows) {
-  const line = (row, tag) => `<tr>${cells(row).map(c => `<${tag}>${inline(c)}</${tag}>`).join('')}</tr>`;
-  return `<div class="table"><table><thead>${line(rows[0], 'th')}</thead><tbody>${rows.slice(2).map(r => line(r, 'td')).join('')}</tbody></table></div>`;
+// quoteButton is the hover button that puts its line, a paragraph, a list item or a table row, into the message box
+// as a quote (quoteLine in reply.js). It has no text of its own, so the line's text stays what it was.
+const quoteButton = tab => (tab === null ? '' : `<button type="button" class="btn quiet icon quote" data-act="quote" title="Quote this line" aria-label="Quote this line"${tab}>${icon('quote')}</button>`);
+
+function tableHtml(rows, quote) {
+  // The button sits in the last cell, which is where the row ends.
+  const line = (row, tag, button = '') => {
+    const cs = cells(row);
+    return `<tr>${cs.map((c, i) => `<${tag}>${inline(c)}${i === cs.length - 1 ? button : ''}</${tag}>`).join('')}</tr>`;
+  };
+  const body = rows.slice(2).map(r => line(r, 'td', quoteButton(quote))).join('');
+  return `<div class="table"><table><thead>${line(rows[0], 'th')}</thead><tbody>${body}</tbody></table></div>`;
 }
 
-function markdown(text) {
+// markdown(text, quote): a reply of Claude's passes quote, the extra attributes of its quote buttons (' tabindex="-1"'
+// keeps an older reply out of the tab order); null draws none.
+function markdown(text, quote = null) {
   const lines = text.split('\n');
   const out = [];
   let i = 0;
@@ -73,7 +84,7 @@ function markdown(text) {
       const [, marks, title] = line.match(HEADING);
       out.push(marks.length < 3 ? `<h3>${inline(title)}</h3>` : `<h4>${inline(title)}</h4>`);
     } else if (tableAt(i)) {
-      out.push(tableHtml(take(l => l.includes('|'))));
+      out.push(tableHtml(take(l => l.includes('|')), quote));
     } else if (/^\s*>/.test(line)) {
       out.push(`<blockquote>${markdown(take(l => /^\s*>/.test(l)).map(l => l.replace(/^\s*> ?/, '')).join('\n'))}</blockquote>`);
     } else if (BULLET.test(line)) {
@@ -84,9 +95,9 @@ function markdown(text) {
         if (m) items.push({ indent: m[1].length, n: m[2], text: m[3] });
         else items.at(-1).text += ` ${l.trim()}`;
       }
-      out.push(listHtml(items));
+      out.push(listHtml(items, quote));
     } else {
-      out.push(`<p>${take((l, n) => l.trim() && (n === i || !starts(n))).map(inline).join('<br>')}</p>`);
+      out.push(`<p>${quoteButton(quote)}${take((l, n) => l.trim() && (n === i || !starts(n))).map(inline).join('<br>')}</p>`);
     }
   }
   return out.join('');

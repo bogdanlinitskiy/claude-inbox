@@ -358,7 +358,7 @@ session id), and clicking it focuses the window and selects that session. The Al
 
 The Conversation tab (`conversation.js`) draws `GET /api/conversation/{id}/messages`. Claude's text goes through
 `markdown.js`, which escapes it first and then adds its own tags, so a reply cannot put markup on the page. A redraw
-replaces only the entries that differ, and the view stays at the end only when it was there. A tool call without a
+replaces only the entries that differ, and the view stays at the end only when it was there. Each paragraph, list item and table row of a live session's replies carries a quote button (`quoteButton` in `markdown.js`, `data-act="quote"`); `quoteLine` in `reply.js` appends the line to the message box as `> line`. A tool call without a
 result is left out while the session is live: the line at the end, or the request under the conversation, says it.
 
 Full screen (`fullscreen.js`) is the `full` class on `<html>`: the detail pane with the Terminal tab, fixed over the
@@ -381,7 +381,7 @@ the folder is no repository.
 ### Actions and frames
 
 Actions: the primary chips render inside the composer, along the bottom of the reply box and beside its Send
-button: the three sent most often (`shownChips`, counted per label in `localStorage`), the rest behind a "+N more"
+button: the five sent most often, pinned ones first (`shownChips`, counted per label in `localStorage`), the rest behind a "+N more"
 chip; `fitBar` still keeps them to two rows, measured from the bar's own top, on a narrow pane. A state with nothing to type into shows the same row on its own (`.composer.bare`). The menu (`#act-menu`, fixed, outside the
 detail so redraws leave it alone) draws its search box once and redraws only its rows, at most 200, so typing keeps
 the caret. An action greys out with the reason when the session cannot take it (a `send` while a question waits, a

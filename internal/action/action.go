@@ -45,6 +45,8 @@ type Action struct {
 	Confirm bool `json:"confirm,omitempty"`
 	// Key, one letter, acts with Alt+Key from anywhere on the page, the reply box included.
 	Key string `json:"key,omitempty"`
+	// Pin keeps a primary action on the bar whatever its use count (the first slots, in list order).
+	Pin bool `json:"pin,omitempty"`
 	// Suggest names what the input field offers to pick from: SuggestPullRequests.
 	Suggest string `json:"suggest,omitempty"`
 }
