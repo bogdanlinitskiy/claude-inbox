@@ -127,6 +127,9 @@ async function act(s, action, target) {
     case 'unshot':
       dropShot(s);
       break;
+    case 'quote':
+      quoteLine(target);
+      break;
     case 'send-points':
       sendPoints(s);
       break;

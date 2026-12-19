@@ -33,6 +33,18 @@
     & .table { overflow-x: auto; }
     & table { border-collapse: collapse; font-size: var(--t-sm); }
     & :is(th, td) { padding: 6px 16px 6px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    & :is(p, li) { position: relative; }
+    & td:last-child { position: relative; }
+  }
+
+  /* The quote button of a line: out in the margin beside a paragraph or list item, over the end of a table row,
+     and shown only while the line is pointed at or the button has the focus (always, where nothing points). */
+  .quote {
+    position: absolute; top: -3px; right: -28px; width: 26px; min-height: 26px; opacity: 0; user-select: none;
+    & .ico { width: 15px; height: 15px; }
+    td > & { top: 1px; right: 0; background: var(--surface-1); }
+    :is(p:hover, li:hover:not(:has(li:hover)), tr:hover) > &, &:focus-visible { opacity: 1; }
+    @media (hover: none) { opacity: 0.6; }
   }
 
   /* A run of tool calls: one line, and each call with its output behind it. */

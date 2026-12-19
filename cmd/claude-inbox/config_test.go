@@ -59,6 +59,14 @@ func TestLoadConfigExpandsHomeInRepoGroups(t *testing.T) {
 	}}}, c.RepoGroups)
 }
 
+func TestLoadConfigPin(t *testing.T) {
+	got, err := loadConfig(writeConfig(t, `{"primary_actions": [{"label": "What?", "send": "Again, plainly.", "pin": true}, {"label": "Next", "send": "What next?"}]}`), testHome)
+
+	require.NoError(t, err)
+	assert.True(t, got.PrimaryActions[0].Pin)
+	assert.False(t, got.PrimaryActions[1].Pin)
+}
+
 func TestLoadConfigRefusesUnknownFieldsInRepoGroups(t *testing.T) {
 	_, err := loadConfig(writeConfig(t, `{"repo_groups": [{"name": "Work", "repos": []}]}`), testHome)
 
